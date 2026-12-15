@@ -7,10 +7,10 @@ permissions:
   contents: read
 jobs:
   iphone:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Build iPhone and iPad app with keyboard
@@ -28,9 +28,9 @@ jobs:
           ditto "$app" Payload/InkKey.app
           /usr/bin/zip -qry ../InkKey.ipa Payload
           unzip -tq ../InkKey.ipa
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: InkKey-iPhone
           path: InkKey.ipa
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 14
