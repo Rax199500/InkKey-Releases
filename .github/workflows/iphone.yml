@@ -1,0 +1,36 @@
+name: Build InkKey
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build iPhone and iPad app with keyboard
+        working-directory: InkKeyApple
+        run: |
+          set -eu
+          xcodebuild -version
+          xcodebuild -project InkKey.xcodeproj -scheme InkKey -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO INKKEY_ID="io.rax.inkkey.r${GITHUB_REPOSITORY_ID}" build
+          app="$RUNNER_TEMP/Build/Build/Products/Release-iphoneos/InkKey.app"
+          ext="$app/PlugIns/Keys.appex"
+          test -f "$app/InkKey"
+          test -f "$ext/Keys"
+          test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$ext/Info.plist")" = com.apple.keyboard-service
+          mkdir Payload
+          ditto "$app" Payload/InkKey.app
+          /usr/bin/zip -qry ../InkKey.ipa Payload
+          unzip -tq ../InkKey.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InkKey-iPhone
+          path: InkKey.ipa
+          if-no-files-found: error
+          retention-days: 3
