@@ -1,4 +1,4 @@
-InkKey for iPhone and iPad • 2.9.1 preview • iOS/iPadOS 16+
+InkKey for iPhone and iPad • 2.9.3 preview • iOS/iPadOS 16+
 This ZIP contains source code. It cannot be installed by tapping the ZIP on a phone.
 You need access to a Mac running Xcode with support for your device's OS, an Apple Account and a USB cable. No XcodeGen or external packages are required.
 
@@ -11,6 +11,6 @@ You need access to a Mac running Xcode with support for your device's OS, an App
 7. Tap Ink, draw, then Save to keep one signature locally. Load restores it. Copy places an image on the local clipboard for two minutes. Paste in a compatible chat and review before sending. Other apps and recipients may retain copies. Use a casual mark. Delete twice removes the saved mark. Leaving Ink discards unsaved drawings.
 
 Checks on Mac
-Run sh check.sh from this directory for an unsigned simulator build. Then test both layouts, ع and لا, 123 and ١٢٣, shift, delete, return, globe, Theme, Sound, Ink save/load/delete and optional copy/paste on a device. Fix only corrects “teh” on space. Theme cycles light, dark and six anime designs. The host app's imported font applies to its image composer only.
+Run sh check.sh from this directory for an unsigned simulator build. Then test both layouts, ع and لا, 123 and ١٢٣, shift, delete, return, globe, Theme, Sound, Ink save/load/delete and optional copy/paste on a device. Fix only corrects “teh” on space. Theme cycles light, dark and six gradients. The host app's imported font applies to its image composer only.
 
-This first port has no Android backup import, automatic handwritten Arabic joins, key-by-key styling, custom MP3 import or direct WhatsApp stickers. It has not been compiled or device-tested here. For public distribution replace character art with assets you have rights to distribute.
+This first port has no Android backup import, automatic handwritten Arabic joins, key-by-key styling, custom MP3 import or direct WhatsApp stickers. It has not been compiled or device-tested here. 

@@ -6,6 +6,7 @@ import CoreText
  var body: some Scene { WindowGroup { Studio() } }
 }
 struct Studio: View {
+ let pairs:[[Int]] = [[0x35216D,0x9251C6],[0x762947,0xD96C49],[0x13365D,0x197A98],[0x133E3B,0x21806F],[0x53274F,0xAA4979],[0x1C2538,0x495B76]]
  @State var text = ""
  @State var font = UIFont.systemFont(ofSize: 28)
  @State var choose = false
@@ -36,8 +37,10 @@ struct Studio: View {
  Section("Themes • Tap Theme on the keyboard to cycle") {
  LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())]){
  ForEach(0..<6,id: \.self){ n in
- VStack {Image(uiImage: UIImage(named:"anime_\(n).webp") ?? UIImage()).resizable().scaledToFit().cornerRadius(10)
- Text(["Grendizer","Dragon Ball","Blue Lock","Naruto","One Piece","Demon Slayer"][n]).font(.caption)}
+ VStack {
+ LinearGradient(colors:pairs[n].map { c in Color(red:Double(c >> 16)/255,green:Double((c >> 8)&255)/255,blue:Double(c&255)/255) },startPoint:.topLeading,endPoint:.bottomTrailing).frame(height:74).cornerRadius(10)
+ Text(["Iris","Ember","Tide","Lagoon","Berry","Slate"][n]).font(.caption)}
+
  }
  }
  }

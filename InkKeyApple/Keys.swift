@@ -14,7 +14,11 @@ final class Keys: UIInputViewController {
   super.selectionDidChange(textInput)
   if textDocumentProxy.selectedText != nil {recent = "";update("")}
  }
- let wallpaper = UIImageView()
+ let wallpaper = CAGradientLayer()
+ override func viewDidLayoutSubviews(){
+  super.viewDidLayoutSubviews()
+  CATransaction.begin();CATransaction.setDisableActions(true);wallpaper.frame = view.bounds;CATransaction.commit()
+ }
  var sound: AVAudioPlayer?
  var eastern = false
  let stack = UIStackView()
@@ -23,7 +27,7 @@ final class Keys: UIInputViewController {
  let prefs = UserDefaults.standard
  override func viewDidLoad(){
  super.viewDidLoad()
- wallpaper.frame = view.bounds; wallpaper.autoresizingMask = [.flexibleWidth,.flexibleHeight]; wallpaper.contentMode = .scaleAspectFill; wallpaper.clipsToBounds = true; view.addSubview(wallpaper)
+ wallpaper.startPoint = .zero;wallpaper.endPoint = CGPoint(x:1,y:1);view.layer.insertSublayer(wallpaper,at:0)
  stack.axis = .vertical
  stack.spacing = 5
  stack.distribution = .fillEqually
@@ -44,7 +48,10 @@ final class Keys: UIInputViewController {
  stack.arrangedSubviews.forEach{$0.removeFromSuperview()}
  let theme = prefs.integer(forKey:"theme")
  let dark = theme != 0
- wallpaper.image = theme >= 2 ? UIImage(named:"anime_\(theme-2).webp") : nil
+ let pairs:[[Int]] = [[0x35216D,0x9251C6],[0x762947,0xD96C49],[0x13365D,0x197A98],[0x133E3B,0x21806F],[0x53274F,0xAA4979],[0x1C2538,0x495B76]]
+ wallpaper.colors = pairs.indices.contains(theme-2) ? pairs[theme-2].map { c in
+  UIColor(red:CGFloat(c >> 16)/255,green:CGFloat((c >> 8)&255)/255,blue:CGFloat(c&255)/255,alpha:1).cgColor
+ } : nil
  stack.semanticContentAttribute = .forceLeftToRight
  view.backgroundColor = dark ? .darkGray : UIColor(white:0.83,alpha:1)
  let letters = emoji ? ["😀😆😂🤣🥹😍😎🥳","😭🤔😅🙃😇🥰😜😄","👍👋👏🙏💪🤝🤩🔥","🎮✨⚽🏆🌸💜💙⌫"] : num ? [eastern ? "١٢٣٤٥٦٧٨٩٠":"1234567890","@#$%&*-+()","!?.,:/_=⌫"] : ar ? ["ضصثقفغعهخحج","شسيبلاتنمكط","ئءؤرىةوزظدذ","أإآؤة،؟⌫"] : ["qwertyuiop","asdfghjkl","⇧zxcvbnm⌫"]
