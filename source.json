@@ -1,0 +1,48 @@
+{
+  "name": "Inkkey",
+  "subtitle": "Your keyboard, your way.",
+  "description": "The official source for Ink Key and its future updates",
+  "iconURL": "https://i.imgur.com/TRtrV8L.png",
+  "website": "\thttps://github.com/Rax199500/inkkey",
+  "patreonURL": "https://patreon.com/altstudio",
+  "tintColor": "#4c04cc",
+  "featuredApps": [],
+  "apps": [
+    {
+      "name": "InkKey",
+      "bundleIdentifier": "io.rax.inkkey.r1498224360",
+      "marketplaceID": "",
+      "developerName": "Rax company",
+      "subtitle": "Your keyboard, your way",
+      "localizedDescription": "**Ink Key 3.0 — Your keyboard, your way.**\n\nTransform your typing experience with Ink Key, a customizable keyboard designed to express your personality and creativity.\n\n**Features:**\n- English and Arabic keyboards.\n- Personalized handwritten letters.\n- Multiple handwriting profiles.\n- Custom keyboard themes and colors.\n- Light and dark modes.\n- Unique keyboard sound effects.\n- Customizable keyboard layouts.\n- Personal signature insertion.\n- Smart typing shortcuts.\n- One-handed keyboard mode.\n- iPhone and iPad support.\n\nMake every letter, every word, and every message uniquely yours.\n\n**Free to download. Made for creativity.**\n\nDeveloped by Rax Company.",
+      "iconURL": "https://i.imgur.com/XsHQSQk.png",
+      "tintColor": "#4c04cc",
+      "category": "utilities",
+      "screenshots": [
+        "https://i.imgur.com/bVPJl2W.png",
+        "https://i.imgur.com/FxG0Ts2.png",
+        "https://i.imgur.com/7VIZZt2.png",
+        "https://i.imgur.com/rCo93tR.png",
+        "https://i.imgur.com/0Ut22nt.png",
+        "https://i.imgur.com/exlZE6U.png"
+      ],
+      "versions": [
+        {
+          "downloadURL": "https://github.com/Rax199500/inkkey/releases/download/v3.0/InkKey-3.0-build39.ipa",
+          "size": 1900000,
+          "version": "3.0",
+          "buildVersion": "39",
+          "date": "2026-12-15T12:46:00+03:00",
+          "localizedDescription": "Introducing Ink Key 3.0! Customize your keyboard with personal handwriting, English and Arabic layouts, unique themes, flexible keyboard designs, and smart typing tools.",
+          "minOSVersion": "16.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      },
+      "patreon": {}
+    }
+  ],
+  "news": []
+}
