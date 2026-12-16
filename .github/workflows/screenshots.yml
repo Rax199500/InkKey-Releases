@@ -1,0 +1,21 @@
+name: Ink Key simulator screenshots
+on:
+  workflow_dispatch:
+  push:
+    paths: ['captures/**', '.github/workflows/screenshots.yml']
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: macos-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash captures/run.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InkKey-Screenshots
+          path: screenshots/*.png
+          if-no-files-found: error

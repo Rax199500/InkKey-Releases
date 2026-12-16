@@ -2,6 +2,7 @@ name: Build InkKey
 on:
   push:
     branches: [main]
+    paths-ignore: ['captures/**', 'codemagic.yaml', '.github/workflows/screenshots.yml', '.github/workflows/iphone.yml']
   workflow_dispatch:
 permissions:
   contents: read
