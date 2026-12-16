@@ -31,12 +31,15 @@ final class Keys: UIInputViewController {
   let size = view.bounds.size
   guard size.width > 1,size.height > 1,painted != n || size != paintedSize else{return}
   painted = n;paintedSize = size
-  let motion = n >= 72 && !UIAccessibility.isReduceMotionEnabled
+  let motion = customPhoto == nil && !prefs.bool(forKey:"paintBase") && n >= 72 && !UIAccessibility.isReduceMotionEnabled
   let frame = view.bounds.insetBy(dx:motion ? -24:0,dy:motion ? -24:0)
   let format = UIGraphicsImageRendererFormat()
   format.scale = 1;format.opaque = true
   let image = UIGraphicsImageRenderer(size:frame.size,format:format).image{ _ in
-   Catalog.paint(n,CGRect(origin:.zero,size:frame.size))
+   let area = CGRect(origin:.zero,size:frame.size)
+   if let photo = customPhoto{photo.draw(in:area)}
+   else if prefs.bool(forKey:"paintBase"){Catalog.rgb(prefs.integer(forKey:"base")).setFill();UIRectFill(area)}
+   else{Catalog.paint(n,area)}
   }
   CATransaction.begin();CATransaction.setDisableActions(true)
   wallpaper.removeAllAnimations();wallpaper.frame = frame;wallpaper.contents = image.cgImage
@@ -62,6 +65,21 @@ final class Keys: UIInputViewController {
   refreshPaper()
  }
  var sound: AVAudioPlayer?
+ var customPhoto:UIImage?
+ func reload39(){
+  if prefs.object(forKey:"voice") != nil {sound = Bridge.audio(prefs.integer(forKey:"voice"));sound?.prepareToPlay()}
+  customPhoto = prefs.bool(forKey:"usePhoto") ? UIImage(contentsOfFile:Bridge.url("photo").path):nil
+  painted = -1;book.cache.removeAllObjects()
+ }
+ @objc func alternatives(_ sender:UILongPressGestureRecognizer){
+  guard sender.state == .began,let button = sender.view as? UIButton else{return}
+  let values = button.accessibilityIdentifier == "ا" ? ["أ","إ","آ","ٱ","اَ","اِ","اُ"]:["لا","لأ","لإ","لآ"]
+  panel = true;stack.arrangedSubviews.forEach{$0.removeFromSuperview()}
+  row3(values+["×","🌐"]){[weak self] j in
+   if j < values.count {self?.textDocumentProxy.insertText(values[j]);self?.update(values[j])}
+   self?.drawKeys()
+  }
+ }
  var eastern = false
  let stack = UIStackView()
  var emoji = false
@@ -83,7 +101,8 @@ final class Keys: UIInputViewController {
  if let url = Bundle.main.url(forResource:"glass",withExtension:"wav"){
   sound = try? AVAudioPlayer(contentsOf:url);sound?.prepareToPlay()
  }
- prefs.register(defaults:["fast":true,"height":1,"theme":8])
+ prefs.register(defaults:["fast":true,"height":1,"theme":8,"width":100,"gap":4,"radius":5,"size":20,"ball":96,"volume":75,"strip":true,"useInk":true])
+ reload39()
  drawKeys()
  }
  override func viewDidDisappear(_ animated: Bool){super.viewDidDisappear(animated);recent = "";editor = "";buffer = "";swapKey = "";rearranging = false;drawKeys()}
@@ -95,9 +114,12 @@ final class Keys: UIInputViewController {
  let mode = Typing3.layout(editor.isEmpty ? prefs.integer(forKey:"mode"):0,lastWidth)
  stack.isLayoutMarginsRelativeArrangement = true
  stack.insetsLayoutMarginsFromSafeArea = false
- stack.layoutMargins = UIEdgeInsets(top:0,left:mode.left,bottom:0,right:mode.right)
+ let margin = lastWidth * CGFloat(100-prefs.integer(forKey:"width"))/200
+ let gap = CGFloat(prefs.integer(forKey:"gap"))
+ stack.spacing = gap
+ stack.layoutMargins = UIEdgeInsets(top:0,left:mode.left+margin,bottom:0,right:mode.right+margin)
  stack.arrangedSubviews.forEach{$0.removeFromSuperview()}
- sizing?.constant = [268,308,358][prefs.integer(forKey:"height")]
+ sizing?.constant = prefs.object(forKey:"board") != nil ? CGFloat(prefs.integer(forKey:"board")):[268,308,358][prefs.integer(forKey:"height")]
  let chosen = prefs.integer(forKey:"theme")
  let theme = chosen == 8 ? (textDocumentProxy.keyboardAppearance == .dark || (textDocumentProxy.keyboardAppearance != .light && traitCollection.userInterfaceStyle == .dark) ? 1:0):chosen
  let legacy = [0,1,66,67,68,69,70,71]
@@ -106,12 +128,19 @@ final class Keys: UIInputViewController {
  let surface = Catalog.colors[currentDesign]
  stack.semanticContentAttribute = .forceLeftToRight
  view.backgroundColor = surface[0]
- let letters = emoji ? ["😀😆😂🤣🥹😍😎🥳","😭🤔😅🙃😇🥰😜😄","👍👋👏🙏💪🤝🤩🔥","🎮✨⚽🏆🌸💜💙⌫"] : num ? [eastern ? "١٢٣٤٥٦٧٨٩٠":"1234567890","@#$%&*-+()","!?.,:/_=⌫"] : ar ? ["ضصثقفغعهخحج","شسيبلاتنمكط","ئءؤرىةوزظدذ","أإآؤة،؟⌫"] : ["qwertyuiop","asdfghjkl","⇧zxcvbnm⌫"]
+ var letters = emoji ? ["😀😆😂🤣🥹😍😎🥳","😭🤔😅🙃😇🥰😜😄","👍👋👏🙏💪🤝🤩🔥","🎮✨⚽🏆🌸💜💙⌫"] : num ? [eastern ? "١٢٣٤٥٦٧٨٩٠":"1234567890","@#$%&*-+()","!?.,:/_=⌫"] : ar ? ["ضصثقفغعهخحج","شسيبلاتنمكط","ئءؤرىةوزظدذ","أإآؤة،؟⌫"] : ["qwertyuiop","asdfghjkl","⇧zxcvbnm⌫"]
+ let editingLetters = !emoji && !num && editor.isEmpty
+ if editingLetters,let layout = prefs.stringArray(forKey:ar ? "arRows":"enRows"),layout.count == 3{
+  letters = ar ? layout+["أإآؤة،؟⌫"]:[layout[0],layout[1],"⇧"+layout[2]+"⌫"]
+ }
+ if ar && editingLetters && prefs.bool(forKey:"compact"){letters[3] = "؟.⌫"}
+ let weights = prefs.dictionary(forKey:"weights") as? [String:Int] ?? [:]
+ let font39 = Bridge.face(prefs.integer(forKey:"style"),CGFloat(prefs.integer(forKey:"size")))
  preview.textColor = .black;preview.backgroundColor = .white
  preview.layer.cornerRadius = 6;preview.clipsToBounds = true
  preview.lineBreakMode = .byTruncatingHead
- stack.addArrangedSubview(preview);update("")
- var rows = [["Draw","Ink","Theme",prefs.bool(forKey:"fast") ? "Fast":"Tap",prefs.bool(forKey:"mute") ? "Muted":"Sound","⚙"]]
+ if prefs.bool(forKey:"strip") || !editor.isEmpty {stack.addArrangedSubview(preview);update("")}
+ var rows = [["Draw","Ink","Theme",prefs.bool(forKey:"fast") ? "Fast":"Tap",prefs.bool(forKey:"mute") ? "Muted":"Sound","↓","⚙"]]
  if !editor.isEmpty {
   preview.attributedText = nil
   preview.textColor = .black
@@ -124,14 +153,17 @@ final class Keys: UIInputViewController {
   let key = String(c)
   return !num && !emoji && editor.isEmpty ? order[key] ?? key:key
  }}
- if ar && !emoji && !num { rows[4].insert(contentsOf:["لا","لأ","لإ","لآ"],at:3) }
+ if ar && !emoji && !num && !(editingLetters && prefs.bool(forKey:"compact")) { rows[4].insert(contentsOf:["لا","لأ","لإ","لآ"],at:3) }
  if num && !emoji { rows[3].insert(eastern ? "012":"٠١٢",at:0) }
  rows.append(["🌐",emoji ? "Back":"😊",num ? "ABC":"123",ar ? "EN":"ع","Space",".","↵"])
  for keys in rows {
  let row = UIStackView()
  row.semanticContentAttribute = .forceLeftToRight
- row.spacing = 4
- row.distribution = keys.first == "🌐" ? .fill:.fillEqually
+ row.spacing = gap
+ let weighted = editingLetters && !mode.split && keys != rows[0] && keys.first != "🌐" && !weights.isEmpty
+ var anchor39:UIButton?
+ var initialWeight = 100
+ row.distribution = weighted || keys.first == "🌐" ? .fill:.fillEqually
  stack.addArrangedSubview(row)
  for (i,key) in keys.enumerated() {
  if mode.split && keys != rows[0] && i == keys.count/2 {
@@ -152,9 +184,24 @@ final class Keys: UIInputViewController {
  let tint = prefs.integer(forKey:"keyTint"), ink = prefs.integer(forKey:"keyInk")
  if tint>0 {b.backgroundColor = palette[tint];b.setTitleColor(tint == 6 || tint == 2 || tint == 4 ? .black:.white,for:.normal)}
  if ink>0 {b.setTitleColor(palette[ink],for:.normal)}
- b.layer.cornerRadius = [5,0,15][prefs.integer(forKey:"shape")]
+ if prefs.bool(forKey:"paintKeys"){b.backgroundColor = Catalog.rgb(prefs.integer(forKey:"fill"));b.setTitleColor(Catalog.text(b.backgroundColor!),for:.normal)}
+ if prefs.bool(forKey:"paintLetters"){b.setTitleColor(Catalog.rgb(prefs.integer(forKey:"fg")),for:.normal)}
+ let shape = prefs.integer(forKey:"shape")
+ b.layer.cornerRadius = Bridge.round(shape,prefs.integer(forKey:"radius"))
+ if shape == 4{b.layer.maskedCorners = [.layerMinXMinYCorner,.layerMaxXMaxYCorner]}
+ if shape == 5 && !special {let f = CGFloat(prefs.integer(forKey:"ball"))/100;b.transform = CGAffineTransform(scaleX:f,y:f)}
+ if !special{b.titleLabel?.font = font39}
  b.titleLabel?.adjustsFontSizeToFitWidth = true
- b.setTitle(shift && key.count == 1 ? key.uppercased():key,for:.normal)
+ var title = shift && key.count == 1 ? key.uppercased():key
+ if key == "😊" && keys.first == "🌐"{title = prefs.string(forKey:"emojiIcon") ?? title}
+ if keys.first == "🌐" && ["EN","ع"].contains(key){title = prefs.string(forKey:"langIcon") ?? title}
+ if title.isEmpty {title = key}
+ if editingLetters && !special && prefs.bool(forKey:"useInk"),let img = book.image(title){
+  let f = CGFloat(prefs.integer(forKey:"size"))/max(img.size.width,img.size.height)
+  let sz = CGSize(width:img.size.width*f,height:img.size.height*f)
+  b.setImage(UIGraphicsImageRenderer(size:sz).image{_ in img.draw(in:CGRect(origin:.zero,size:sz))}.withRenderingMode(.alwaysTemplate),for:.normal)
+  b.tintColor = b.titleColor(for:.normal);b.accessibilityLabel = title
+ }else{b.setTitle(title,for:.normal)}
  if key == "🌐" { b.addTarget(self,action:#selector(handleInputModeList(from:with:)),for:.allTouchEvents) }
  else {
  let glide = !rearranging && editor.isEmpty && !num && !emoji && keys.first != "🌐" && key.count == 1 && key.first?.isLetter == true && prefs.bool(forKey:"glide")
@@ -162,9 +209,16 @@ final class Keys: UIInputViewController {
   lettersByKey[c] = b
   b.addGestureRecognizer(UIPanGestureRecognizer(target:self,action:#selector(gliding(_:))))
  }
- let fast = !rearranging && !glide && prefs.bool(forKey:"fast") && (key.count == 1 || ["Space","لا","لأ","لإ","لآ"].contains(key)) && !["⇧","😊"].contains(key) && !(keys.first == "🌐" && key == "ع")
+ let hold = ar && editingLetters && !special && !rearranging && prefs.bool(forKey:"variants") && ["ا","ل"].contains(key)
+ if hold{b.accessibilityIdentifier = key;b.addGestureRecognizer(UILongPressGestureRecognizer(target:self,action:#selector(alternatives(_:))))}
+ let fast = !hold && !rearranging && !glide && prefs.bool(forKey:"fast") && (key.count == 1 || ["Space","لا","لأ","لإ","لآ"].contains(key)) && !["⇧","😊"].contains(key) && !(keys.first == "🌐" && key == "ع")
  b.addAction(UIAction { [weak self] _ in self?.press(key,keySwitch:keys.first == "🌐") },for:fast ? .touchDown:.touchUpInside) }
  row.addArrangedSubview(b)
+ if weighted{
+  let w = weights[key] ?? 100
+  if let first = anchor39 {b.widthAnchor.constraint(equalTo:first.widthAnchor,multiplier:CGFloat(w)/CGFloat(initialWeight)).isActive = true}
+  else{anchor39 = b;initialWeight = w}
+ }
  if keys.first == "🌐",let first = row.arrangedSubviews.first,first !== b {
   b.widthAnchor.constraint(equalTo:first.widthAnchor,multiplier:key == "Space" ? 2.7:(key == "↵" ? 1.9:1)).isActive = true
  }
@@ -186,6 +240,15 @@ final class Keys: UIInputViewController {
    }
   }
   drawKeys();return
+ }
+ if k == "↓" {
+  let ok = hasFullAccess && Bridge.receive()
+  if ok{reload39()}
+  drawKeys()
+  if preview.superview == nil {stack.insertArrangedSubview(preview,at:0)}
+  preview.attributedText = nil
+  preview.text = ok ? "Applied ✓ • تم التطبيق":(hasFullAccess ? "Copy settings first • انسخ الإعدادات":"Allow Full Access • اسمح بالوصول الكامل")
+  return
  }
  if !prefs.bool(forKey:"mute"){playClick()}
  vibrate()
@@ -245,14 +308,15 @@ final class Keys: UIInputViewController {
   proxy.insertText(text+" ");recent = String(recent.dropLast(count));update(text+" ");return
  }
  let before = prefs.bool(forKey:"fix") ? (proxy.documentContextBeforeInput ?? "") : ""
- if prefs.bool(forKey:"fix") && (before == "teh" || before.hasSuffix(" teh")) {
- for _ in 0..<3 { proxy.deleteBackward() }
- proxy.insertText("the");recent = String(recent.dropLast(3))+"the"
+ if prefs.bool(forKey:"fix"),let word = before.split(whereSeparator:{$0.isWhitespace}).last,!before.hasSuffix(" "),let replacement = ["teh":"the","adn":"and","dont":"don't","recieve":"receive","wont":"won't","im":"I'm","thier":"their"][word.lowercased()]{
+  let corrected = word.first?.isUppercase == true ? replacement.prefix(1).uppercased()+String(replacement.dropFirst()):replacement
+  for _ in word{proxy.deleteBackward()}
+  proxy.insertText(corrected);recent = String(recent.dropLast(word.count))+corrected
  }
  proxy.insertText(" ");update(" ");return
  default:
  let before = prefs.bool(forKey:"cap") ? (proxy.documentContextBeforeInput ?? "") : ""
- let cap = prefs.bool(forKey:"cap") && (before.isEmpty || before.hasSuffix(". "))
+ let cap = prefs.bool(forKey:"cap") && (before.isEmpty || [". ","! ","? ","\n"].contains(where:{before.hasSuffix($0)}))
  let output = shift ? k.uppercased() : cap ? k.prefix(1).uppercased()+String(k.dropFirst()):k
  proxy.insertText(output);update(output)
  if !shift { return }
@@ -445,6 +509,8 @@ extension Keys {
 
 extension Keys {
  func playClick(){
+  sound?.volume = Float(prefs.integer(forKey:"volume"))/100
+  if prefs.object(forKey:"voice") != nil {if prefs.integer(forKey:"voice") == 2 {AudioServicesPlaySystemSound(1104)}else{sound?.currentTime = 0;sound?.play()};return}
   if prefs.integer(forKey:"tone") == 3 {AudioServicesPlaySystemSound(1104);return}
   sound?.enableRate = true
   sound?.rate = [Float(1),0.66,1.6][prefs.integer(forKey:"tone")]
@@ -461,7 +527,8 @@ extension Keys {
   func setting(_ id:String,_ names:[String],_ offset:Int = 0){
    row3(names,prefs.integer(forKey:id)-offset){[weak self] i in
     self?.prefs.set(i+offset,forKey:id)
-    if id == "tone" {self?.prefs.set(false,forKey:"mute");self?.playClick()}
+    if id == "height"{self?.prefs.removeObject(forKey:"board")}
+    if id == "tone" {self?.prefs.removeObject(forKey:"voice");self?.sound = Bridge.audio(1);self?.prefs.set(false,forKey:"mute");self?.playClick()}
     self?.appearance()
    }
   }
@@ -479,98 +546,6 @@ extension Keys {
  }
 }
 
-private enum Catalog {
- static let english = ["iOS light","iOS dark","Lilac","Custom","Block world • grass","Block world • diamond","Arcade neon","Racing red","Pixel sunset","Rose garden","Cherry blossom","Bubblegum","Ocean","Football pitch","Cinema gold","Space opera","Detective noir","Superhero","Galaxy","Amber","Mint","Ice blue","Cotton candy","Blackout","Lavender sky","Desert dusk","Royal blue","Cyber lime","Coral reef","Cloud white","Neon aqua","Laser rose","Volt","Ultraviolet","Hot lava","Ion blue","Honey oak","Walnut","Birch","Rosewood","Bamboo","Ebony","Titanium","Champagne","Rose gold","Dark steel","Copper","Glacier","Pine forest","Deep sea","Sand dunes","Northern lights","Lotus","Volcanic ash","Peach milk","Pistachio","Blueberry","Lemon cream","Candy floss","Sea glass","Retro console","Cyber sunset","Circuit board","Carbon red","Midnight arcade","Purple storm","Iris","Ember","Tide","Lagoon","Berry","Slate","Tide • Lagoon","Tide • Rose","Tide • Sunset","Tide • Iris","Tide • Mint","Tide • Frost","Neon ribbons • Lagoon","Neon ribbons • Rose","Neon ribbons • Sunset","Neon ribbons • Iris","Neon ribbons • Mint","Neon ribbons • Frost","Retro grid • Lagoon","Retro grid • Rose","Retro grid • Sunset","Retro grid • Iris","Retro grid • Mint","Retro grid • Frost","Aurora • Lagoon","Aurora • Rose","Aurora • Sunset","Aurora • Iris","Aurora • Mint","Aurora • Frost","Snow • Lagoon","Snow • Rose","Snow • Sunset","Snow • Iris","Snow • Mint","Snow • Frost","Rain • Lagoon","Rain • Rose","Rain • Sunset","Rain • Iris","Rain • Mint","Rain • Frost","Bubbles • Lagoon","Bubbles • Rose","Bubbles • Sunset","Bubbles • Iris","Bubbles • Mint","Bubbles • Frost","Petals • Lagoon","Petals • Rose","Petals • Sunset","Petals • Iris","Petals • Mint","Petals • Frost","Stars • Lagoon","Stars • Rose","Stars • Sunset","Stars • Iris","Stars • Mint","Stars • Frost","Pixels • Lagoon","Pixels • Rose","Pixels • Sunset","Pixels • Iris","Pixels • Mint","Pixels • Frost","Orbit • Lagoon","Orbit • Rose","Orbit • Sunset","Orbit • Iris","Orbit • Mint","Orbit • Frost","Ripples • Lagoon","Ripples • Rose","Ripples • Sunset","Ripples • Iris","Ripples • Mint","Ripples • Frost"]
- static let arabic = ["آيفون فاتح","آيفون داكن","ليلكي","مخصص","عالم المكعبات • عشب","عالم المكعبات • ألماس","نيون الألعاب","أحمر السباق","غروب البكسل","حديقة الورود","زهر الكرز","علكة وردية","المحيط","ملعب كرة القدم","ذهب السينما","الفضاء","المحقق","البطل الخارق","المجرة","الكهرمان","النعناع","أزرق جليدي","غزل البنات","أسود","سماء بنفسجية","غروب الصحراء","أزرق ملكي","أخضر ساطع","شعاب مرجانية","أبيض سحابي","نيون مائي","وردي ليزر","فولت","بنفسجي مضيء","حمم نارية","أزرق كهربائي","بلوط عسلي","جوز","بتولا","خشب الورد","خيزران","أبنوس","تيتانيوم","ذهبي فاتح","ذهب وردي","فولاذ داكن","نحاس","جليد","غابة الصنوبر","أعماق البحر","كثبان رملية","الشفق القطبي","اللوتس","رماد بركاني","حليب الخوخ","فستق","توت أزرق","كريمة الليمون","غزل وردي","زجاج البحر","ألعاب كلاسيكية","غروب رقمي","لوحة إلكترونية","كربون أحمر","ألعاب منتصف الليل","عاصفة بنفسجية","سوسن","جمرة","مدّ","بحيرة","توت","صخر","أمواج • البحيرة","أمواج • الورد","أمواج • الغروب","أمواج • البنفسج","أمواج • النعناع","أمواج • الجليد","شرائط نيون • البحيرة","شرائط نيون • الورد","شرائط نيون • الغروب","شرائط نيون • البنفسج","شرائط نيون • النعناع","شرائط نيون • الجليد","شبكة • البحيرة","شبكة • الورد","شبكة • الغروب","شبكة • البنفسج","شبكة • النعناع","شبكة • الجليد","شفق • البحيرة","شفق • الورد","شفق • الغروب","شفق • البنفسج","شفق • النعناع","شفق • الجليد","ثلج • البحيرة","ثلج • الورد","ثلج • الغروب","ثلج • البنفسج","ثلج • النعناع","ثلج • الجليد","مطر • البحيرة","مطر • الورد","مطر • الغروب","مطر • البنفسج","مطر • النعناع","مطر • الجليد","فقاعات • البحيرة","فقاعات • الورد","فقاعات • الغروب","فقاعات • البنفسج","فقاعات • النعناع","فقاعات • الجليد","بتلات • البحيرة","بتلات • الورد","بتلات • الغروب","بتلات • البنفسج","بتلات • النعناع","بتلات • الجليد","نجوم • البحيرة","نجوم • الورد","نجوم • الغروب","نجوم • البنفسج","نجوم • النعناع","نجوم • الجليد","بكسلات • البحيرة","بكسلات • الورد","بكسلات • الغروب","بكسلات • البنفسج","بكسلات • النعناع","بكسلات • الجليد","مدارات • البحيرة","مدارات • الورد","مدارات • الغروب","مدارات • البنفسج","مدارات • النعناع","مدارات • الجليد","تموجات • البحيرة","تموجات • الورد","تموجات • الغروب","تموجات • البنفسج","تموجات • النعناع","تموجات • الجليد"]
- static let codes = ["D1D5DB D1D5DB FFFFFF ADB4BF","353539 252529 606064 48484C","DFD6FF B7A0F3 FBF7FF C7B8EE","ABDeda ABDEDA FFFFFF AABDCF","60AB42 704427 F1FFD5 ABD37B","175658 13202A 87F9E3 4DBDBE","110F31 502067 37295B 7734A1","15161A 900C19 393B43 B61723","FFAD68 8A3777 FFE9D4 FFB579","F886A8 973562 FFE8ED FFBECE","FFDCE7 EBA5C5 FFF8FB F0B7CD","A163E3 F779BA FFF0FA E0BCFF","054165 0786A2 0F537F 126790","177346 11432F F5FFF9 A0E2AF","171310 644513 FFE7A4 EAC16C","060818 26216B 262951 49458E","171717 484848 292929 555555","133088 9F192A FFF5CD FFB862","140F38 572473 402A70 673282","974211 FFAD27 FFF5C7 FFD081","88D4B9 C1F6E6 F4FFFE 9CD9CE","A0CCEF EBF7FF FFFFFF B9D9F5","FAA5CA 95DFFF FFF6FF D0C1FF","000000 000000 222222 333333","A78CDF C5DAFF FBF9FF C8BCEB","763C64 E88949 FFEDCD F0BB97","0E1C65 3462BD 203B8D 5260AD","091B11 304121 C8FF64 95D44F","027779 EF8176 FFF0E2 FFBFA6","F4F6FC DDE1E9 FFFFFF CDD3E0","00131D 003744 05202C 09405C","1C0018 480036 290D28 530C42","101900 293D00 161D0D 2A4318","110632 401272 201239 381D64","180501 591B07 250D06 572110","010F28 062960 051733 0F3261","A25A26 643015 FFD293 EBAA66","603621 2B160F 60351F 462213","DDC59E A38666 FFEACE E2C398","733035 311015 772F38 4E1823","8A8A45 414221 E9E3AD B7C376","352923 171210 473B35 231C18","5A687E 192330 D0D9E6 95A9C1","715635 C99852 F9DFB5 D5AB6D","9D6964 563235 F9CABD E59C8F","434957 090C14 323B4D 1A1E2B","90452C 4C2414 FFB690 E79871","75C1DA 28647D D4F9FF 9BDDF5","23644A 08271F 174832 27664F","065B80 03112F 083854 105579","D68946 8F3917 FFE4AB FCB66E","171746 147B73 122A43 17525B","AD4064 672944 FFDFE4 FFABC1","49414D 18121B 352F3D 553F4B","FFCAA8 F69E9D FFF1DE FFD2BA","CCDF96 85B394 F6FFE1 D8EDB2","A8BDF6 7560B1 F1EEFF BFC9FF","FFE173 F7B675 FFF9D8 FFE59E","F69FCE CB8AC7 FFE3F6 F6B7E9","97EADA 81BAE2 E4FFFD A9E8E7","5B576F 312D46 E1DDF1 A69ACC","FF396A 381063 2B103C 6A1A52","195D45 052317 0F3027 1D5441","321317 08080D 251E25 9B1D34","050828 122887 10184C 512DA3","4F1881 0F0624 291448 6335A3","35216D 9251C6 10172C 262844","762947 D96C49 10172C 262844","13365D 197A98 10172C 262844","133E3B 21806F 10172C 262844","53274F AA4979 10172C 262844","1C2538 495B76 10172C 262844","03132E 07547D 11152E 17122E","250B2D 89174C 11152E 17122E","250D22 943318 11152E 17122E","0D0934 4C2390 11152E 17122E","001C25 00654C 11152E 17122E","08132C 2258A0 11152E 17122E","03132E 07547D 11152E 17122E","250B2D 89174C 11152E 17122E","250D22 943318 11152E 17122E","0D0934 4C2390 11152E 17122E","001C25 00654C 11152E 17122E","08132C 2258A0 11152E 17122E","03132E 07547D 11152E 17122E","250B2D 89174C 11152E 17122E","250D22 943318 11152E 17122E","0D0934 4C2390 11152E 17122E","001C25 00654C 11152E 17122E","08132C 2258A0 11152E 17122E","03132E 07547D 11152E 17122E","250B2D 89174C 11152E 17122E","250D22 943318 11152E 17122E","0D0934 4C2390 11152E 17122E","001C25 00654C 11152E 17122E","08132C 2258A0 11152E 17122E","03132E 07547D 11152E 17122E","250B2D 89174C 11152E 17122E","250D22 943318 11152E 17122E","0D0934 4C2390 11152E 17122E","001C25 00654C 11152E 17122E","08132C 2258A0 11152E 17122E","03132E 07547D 11152E 17122E","250B2D 89174C 11152E 17122E","250D22 943318 11152E 17122E","0D0934 4C2390 11152E 17122E","001C25 00654C 11152E 17122E","08132C 2258A0 11152E 17122E","03132E 07547D 11152E 17122E","250B2D 89174C 11152E 17122E","250D22 943318 11152E 17122E","0D0934 4C2390 11152E 17122E","001C25 00654C 11152E 17122E","08132C 2258A0 11152E 17122E","03132E 07547D 11152E 17122E","250B2D 89174C 11152E 17122E","250D22 943318 11152E 17122E","0D0934 4C2390 11152E 17122E","001C25 00654C 11152E 17122E","08132C 2258A0 11152E 17122E","03132E 07547D 11152E 17122E","250B2D 89174C 11152E 17122E","250D22 943318 11152E 17122E","0D0934 4C2390 11152E 17122E","001C25 00654C 11152E 17122E","08132C 2258A0 11152E 17122E","03132E 07547D 11152E 17122E","250B2D 89174C 11152E 17122E","250D22 943318 11152E 17122E","0D0934 4C2390 11152E 17122E","001C25 00654C 11152E 17122E","08132C 2258A0 11152E 17122E","03132E 07547D 11152E 17122E","250B2D 89174C 11152E 17122E","250D22 943318 11152E 17122E","0D0934 4C2390 11152E 17122E","001C25 00654C 11152E 17122E","08132C 2258A0 11152E 17122E","03132E 07547D 11152E 17122E","250B2D 89174C 11152E 17122E","250D22 943318 11152E 17122E","0D0934 4C2390 11152E 17122E","001C25 00654C 11152E 17122E","08132C 2258A0 11152E 17122E"]
- static func rgb(_ x:Int)->UIColor {
-  UIColor(red:CGFloat(x >> 16)/255,green:CGFloat((x >> 8)&255)/255,blue:CGFloat(x&255)/255,alpha:1)
- }
- static let colors:[[UIColor]] = codes.map { line in
-  line.split(separator:" ").map { rgb(Int($0,radix:16) ?? 0) }
- }
- static func accent(_ n:Int)->UIColor {
-  let neon = [0x40fff2,0xff79dc,0xc9ff40,0xdcb2ff,0xff9057,0x72c9ff]
-  let live = [0x45fafc,0xff98cb,0xffcf60,0xce9aff,0x84ffbf,0xbdeaff]
-  if n >= 72 {return rgb(live[n%6])}
-  return (30...35).contains(n) ? rgb(neon[n%6]):.white
- }
- static func text(_ c:UIColor)->UIColor {
-  var r:CGFloat = 0,g:CGFloat = 0,b:CGFloat = 0,a:CGFloat = 0
-  c.getRed(&r,green:&g,blue:&b,alpha:&a)
-  return r*0.299 + g*0.587 + b*0.114 > 0.56 ? .black:.white
- }
- static func paint(_ n:Int,_ rect:CGRect){
-  let w = rect.width,h = rect.height
-  guard w > 1,h > 1 else{return}
-  let p = colors[n]
-  let gradient = CGGradient(colorsSpace:CGColorSpaceCreateDeviceRGB(),colors:[p[0].cgColor,p[1].cgColor] as CFArray,locations:nil)!
-  UIGraphicsGetCurrentContext()?.drawLinearGradient(gradient,start:.zero,end:CGPoint(x:0,y:h),options:[])
-  if n < 4 || (19...29).contains(n){return}
-  let style = n >= 72 ? (n-72)/6 : -1
-  let path = UIBezierPath()
-  let step = w/24
-  path.lineWidth = max(0.6,step*0.09)
-  func line(_ x:CGFloat,_ y:CGFloat,_ a:CGFloat,_ b:CGFloat){
-   path.move(to:CGPoint(x:x,y:y));path.addLine(to:CGPoint(x:a,y:b))
-  }
-  if n == 4 || n == 5 {
-   let s = w/38
-   for x in 0..<38 {for y in 0..<Int(ceil(h/s)){
-    let k = (x*97+y*73+x*y*13)%17
-    let grass = y < 3+k%3
-    let base = n == 4 ? (grass ? 0x65a645:0x775034):(k<4 ? 0x42e0d4:0x315659)
-    rgb(base).withAlphaComponent(0.5+CGFloat(k)/34).setFill()
-    UIRectFillUsingBlendMode(CGRect(x:CGFloat(x)*s,y:CGFloat(y)*s,width:s+0.2,height:s+0.2),.normal)
-   }}
-   return
-  }
-  if n == 13 {
-   line(w/2,0,w/2,h);path.append(UIBezierPath(ovalIn:rect.insetBy(dx:w/2-h/4,dy:h/4)))
-  } else if n == 14 {
-   for x in stride(from:CGFloat(0),to:w,by:step*2){line(x,2,x+step,2);line(x,h-2,x+step,h-2)}
-   path.lineWidth = 4
-  } else if (30...35).contains(n) || style == 2 {
-   for i in 0...24 {let x = CGFloat(i)*step;line(style == 2 ? w/2:x,0,x,h)}
-   for j in 0...12 {let y = CGFloat(j)*h/12;line(0,y,w,y)}
-  } else if (36...41).contains(n) || (48...53).contains(n) || [0,1,3].contains(style) {
-   let grain = n >= 36 && n < 42
-   for j in 0...32 {
-    let y = CGFloat(j)*h/32
-    let d = grain ? CGFloat(j%5)*step/3:h*0.22
-    path.move(to:CGPoint(x:0,y:y))
-    path.addCurve(to:CGPoint(x:w,y:y),controlPoint1:CGPoint(x:w*0.25,y:y-d),controlPoint2:CGPoint(x:w*0.75,y:y+d))
-   }
-   if style == 1 {path.lineWidth = 2;path.setLineDash([12,5],count:2,phase:0)}
-   if style == 3 {path.lineWidth = 4;path.apply(CGAffineTransform(a:1,b:0.32,c:0,d:1,tx:0,ty:-w*0.16))}
-  } else if [6,7,17].contains(n) || (42...47).contains(n) || (60...71).contains(n) {
-   for x in stride(from:-h,to:w,by:step){line(x,0,x+h,h)}
-  } else {
-   for i in 0..<100 {
-    let x = CGFloat((i*67+11)%101)*w/101
-    let y = CGFloat((i*i*3+i*23)%103)*h/103
-    let d = step*CGFloat(i%4+1)/6
-    let box = CGRect(x:x,y:y,width:d,height:d)
-    switch style {
-    case 5:line(x,y,x-step/3,y+step)
-    case 7:path.append(UIBezierPath(ovalIn:CGRect(x:x,y:y,width:d,height:2*d)))
-    case 8:line(x-d,y,x+d,y);line(x,y-d,x,y+d)
-    case 9:path.append(UIBezierPath(rect:box))
-    case 10,11:
-     if i<9 {
-      let r = CGFloat(i+1)*step
-      let ry = style == 10 ? r/3:r
-      path.append(UIBezierPath(ovalIn:CGRect(x:w/2-r,y:h/2-ry,width:r*2,height:ry*2)))
-     }
-    default:path.append(UIBezierPath(ovalIn:style == 6 ? box.insetBy(dx:-d,dy:-d):box))
-    }
-   }
-  }
-  let color = accent(n).withAlphaComponent(n >= 72 ? 0.55:0.22)
-  color.setStroke();color.setFill()
-  if [4,7,9].contains(style){path.fill()}else{path.stroke()}
- }
-}
 private final class ThemeCard:UIButton {
  var number = 0
  override func draw(_ rect:CGRect){
@@ -627,6 +602,7 @@ extension Keys {
     NSLayoutConstraint.activate([label.leadingAnchor.constraint(equalTo:card.leadingAnchor),label.trailingAnchor.constraint(equalTo:card.trailingAnchor),label.bottomAnchor.constraint(equalTo:card.bottomAnchor),label.heightAnchor.constraint(equalToConstant:25)])
     card.addAction(UIAction{[weak self] _ in
      self?.prefs.set(n+9,forKey:"theme")
+     for flag in ["paintKeys","paintLetters","paintBase","usePhoto"]{self?.prefs.set(false,forKey:flag)};self?.customPhoto = nil;self?.painted = -1
      self?.prefs.set(0,forKey:"keyTint");self?.prefs.set(0,forKey:"keyInk")
      self?.drawKeys()
     },for:.touchUpInside)

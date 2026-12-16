@@ -140,22 +140,11 @@ struct Studio: View {
  func detail(_ i:Int)->some View {
   ScrollView {
    VStack(alignment:.leading,spacing:16){
-    if i != 1 {
-     Text(instructions(i)).lineSpacing(4).foregroundColor(ink).frame(maxWidth:.infinity,alignment:.leading).padding().background(card,in:RoundedRectangle(cornerRadius:18))
+    if i == 7 {
+     Text(instructions(i)).padding()
+     Button(t("Show tutorial","عرض الشرح")){done=false}
      testField
-     Button {testing=true} label:{Text(t("Show keyboard","إظهار لوحة المفاتيح")).font(.headline).frame(maxWidth:.infinity).padding(6)}.buttonStyle(.borderedProminent).tint(rgb(0x5743BA))
-    }
-    if i == 7 {Button(t("Show tutorial","عرض الشرح")){done=false}}
-    if i == 2 {
- LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())]){
- ForEach(0..<6,id: \.self){ n in
- VStack {
- LinearGradient(colors:pairs[n].map { c in Color(red:Double(c >> 16)/255,green:Double((c >> 8)&255)/255,blue:Double(c&255)/255) },startPoint:.topLeading,endPoint:.bottomTrailing).frame(height:74).cornerRadius(10)
- Text(arabic ? ["بنفسجي","جمر","بحر","أخضر","توت","رمادي"][n]:["Iris","Ember","Tide","Lagoon","Berry","Slate"][n]).font(.caption)}
-
- }
- }
- }
+    }else{Workshop(i:i,ar:arabic)}
  if i == 1 {
  Button(arabic ? "استيراد خط":"Import TTF or OTF") { choose = true }
  TextEditor(text:$text).focused($testing).font(Font(font as CTFont)).frame(minHeight:140)
@@ -182,9 +171,368 @@ struct Studio: View {
  guard let provider = CGDataProvider(data:data as CFData), let f = CGFont(provider), let name = f.postScriptName else { error = true; return }
  CTFontManagerRegisterGraphicsFont(f,nil)
  guard let custom = UIFont(name:name as String,size:28) else { error = true; return }
+ try data.write(to:Bridge.url("font"),options:.atomic)
  font = custom
  photo = nil
  } catch { self.error = true }
  }.alert(arabic ? "تعذر تحميل الخط":"Unable to load font",isPresented:$error) { Button("OK") {} }
+ }
+}
+
+import AVFoundation
+import PencilKit
+import AudioToolbox
+struct Workshop:View {
+ let i:Int
+ let ar:Bool
+ func t(_ a:String,_ b:String)->String{ar ? b:a}
+ let p = UserDefaults.standard
+ @AppStorage("voice") var voice = 0
+ @AppStorage("volume") var volume = 75
+ @AppStorage("mute") var mute = false
+ @AppStorage("fix") var fix = false
+ @AppStorage("cap") var cap = false
+ @AppStorage("fast") var fast = true
+ @AppStorage("glide") var glide = false
+ @AppStorage("strength") var strength = 0
+ @AppStorage("compact") var compact = false
+ @AppStorage("variants") var variants = true
+ @AppStorage("strip") var strip = true
+ @AppStorage("style") var style = 0
+ @AppStorage("theme") var theme = 8
+ @AppStorage("profile") var profile = 0
+ @AppStorage("useInk") var useInk = true
+ @AppStorage("mode") var mode = 0
+ @AppStorage("board") var board = 308
+ @AppStorage("width") var width = 100
+ @AppStorage("gap") var gap = 4
+ @AppStorage("radius") var radius = 5
+ @AppStorage("shape") var shape = 0
+ @AppStorage("size") var size = 20
+ @AppStorage("ball") var ball = 96
+ @AppStorage("base") var base = 0xabdeda
+ @AppStorage("fill") var fill = 0xffffff
+ @AppStorage("fg") var fg = 0x161427
+ @AppStorage("paintKeys") var paintKeys = false
+ @AppStorage("paintLetters") var paintLetters = false
+ @AppStorage("paintBase") var paintBase = false
+ @AppStorage("usePhoto") var usePhoto = false
+ @AppStorage("emojiIcon") var emojiIcon = "😊"
+ @AppStorage("langIcon") var langIcon = "🌐"
+ @AppStorage("words") var words = ""
+ @AppStorage("shortcuts39") var shortcuts = ""
+ @State var player:AVAudioPlayer?
+ @State var importing = false
+ @State var notice = ""
+ @State var search = ""
+ @State var live = false
+ @State var language = 0
+ @State var selected = ""
+ @State var addition = ""
+ @State var rows = Bridge.standard
+ @State var weights = [String:Int]()
+ @FocusState var focus:Bool
+ @State var test = ""
+ var body:some View {
+  VStack(alignment:.leading,spacing:14){
+   if i == 0 || i == 6 {InkDesk(signature:i == 6,ar:ar,profile:$profile,useInk:$useInk)}
+   if i == 5 {soundPanel}
+   if i == 5 || i == 8 {typing}
+   if i == 1 {styles}
+   if i == 2 {themes}
+   if i == 3 {sizes}
+   if i == 4 {layout}
+   Divider()
+   Button(action:send){Label(t("Copy settings for keyboard","نسخ الإعدادات للوحة"),systemImage:"doc.on.doc").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent)
+   Text(t("Replaces your clipboard for 2 minutes. Open Ink Key below and tap ↓ to apply this page. Requires Allow Full Access. Drawing transfers include saved changes only.","يستبدل الحافظة لمدة دقيقتين. افتح لوحة Ink Key أدناه واضغط ↓ لتطبيق هذه الصفحة. يتطلب السماح بالوصول الكامل. احفظ الرسم قبل النقل.")).font(.footnote)
+   TextField(t("Test Ink Key","جرّب اللوحة"),text:$test).textFieldStyle(.roundedBorder).focused($focus)
+  }.padding(14).background(Color(uiColor:.secondarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:18)).tint(.indigo)
+  .onAppear{for j in 0..<2 {if let list = p.stringArray(forKey:Bridge.ids[j]){rows[j] = list}};weights = p.dictionary(forKey:"weights") as? [String:Int] ?? [:]}
+  .alert(notice,isPresented:Binding(get:{!notice.isEmpty},set:{if !$0{notice = ""}})){Button("OK"){notice = ""}}
+ }
+ func send(){
+  var d:[String:Any] = ["version":39]
+  var file = ""
+  switch i {
+  case 5,8:
+   d["fix"] = fix;d["cap"] = cap;d["fast"] = fast;d["glide"] = glide;d["strength"] = strength;d["words"] = words
+   d["compact"] = compact;d["variants"] = variants
+   if i == 5 {d["voice"] = voice;d["volume"] = volume;d["mute"] = mute;if voice == 8{file = "clip.caf"}}
+   var rules = [String:String]()
+   for line in shortcuts.split(separator:"\n"){
+    let pair = line.split(separator:"=",maxSplits:1).map{String($0).trimmingCharacters(in:.whitespaces)}
+    guard pair.count == 2,!pair[0].isEmpty,!pair[1].isEmpty else{notice = t("Use shortcut=phrase","اكتب اختصار=عبارة");return}
+    rules[pair[0]] = pair[1]
+   }
+   if !rules.isEmpty || p.bool(forKey:"rulesEdited"){d["rules"] = rules}
+  case 1:d["style"] = style;d["strip"] = strip;if style == 5{file = "font"}
+  case 2:
+   d["theme"] = theme;d["fill"] = fill;d["fg"] = fg;d["base"] = base;d["paintBase"] = paintBase;d["paintKeys"] = paintKeys;d["paintLetters"] = paintLetters;d["usePhoto"] = usePhoto;d["keyTint"] = 0;d["keyInk"] = 0
+   if usePhoto {file = "photo"}
+  case 3:
+   d["mode"] = mode;d["board"] = board;d["width"] = width;d["gap"] = gap;d["radius"] = radius;d["shape"] = shape;d["size"] = size;d["ball"] = ball
+  case 4:
+   d["enRows"] = rows[0];d["arRows"] = rows[1];d["weights"] = weights
+   d["emojiIcon"] = String(emojiIcon.prefix(4));d["langIcon"] = String(langIcon.prefix(4))
+  case 0,6:
+   if i == 0 {d["profile"] = profile;d["useInk"] = useInk}
+   let keys = i == 6 ? ["savedInkSignature"]:LetterBook.groups.flatMap{$0}.map{Bridge.letter(profile,$0)}
+   for key in keys {if let data = p.data(forKey:key){d[key] = data}}
+   if i == 6 && d.count == 1 {notice = t("Save your signature first","احفظ التوقيع أولاً");return}
+  default:return
+  }
+  if !file.isEmpty {
+   guard let data = try? Data(contentsOf:Bridge.url(file)) else{notice = t("Import a file first","استورد الملف أولاً");return}
+   d[file] = data
+  }
+  guard let data = try? PropertyListSerialization.data(fromPropertyList:d,format:.binary,options:0),data.count <= 12000000 else{notice = t("Settings too large","الملف كبير جداً");return}
+  UIPasteboard.general.setItems([[Bridge.type:data]],options:[.localOnly:true,.expirationDate:Date().addingTimeInterval(120)])
+  focus = true
+ }
+ func slider(_ title:String,_ v:Binding<Int>,_ lo:Int,_ hi:Int)->some View{
+  VStack{HStack{Text(title);Spacer();Text(String(v.wrappedValue)).monospacedDigit()}
+   Slider(value:Binding(get:{Double(v.wrappedValue)},set:{v.wrappedValue = Int($0)}),in:Double(lo)...Double(hi),step:1)}
+ }
+ var typing:some View{
+  Group {
+   Toggle(t("Auto-fix common typos","تصحيح الأخطاء الشائعة"),isOn:$fix)
+   Toggle(t("Capitalize English sentences","تكبير أول حرف إنجليزي"),isOn:$cap)
+   Toggle(t("Fast typing","الكتابة السريعة"),isOn:$fast)
+   Toggle(t("Swipe typing","الكتابة بالسحب"),isOn:$glide)
+   Toggle(t("Compact Arabic layout","تخطيط عربي مختصر"),isOn:$compact)
+   Toggle(t("Hold ا or ل for variants","اضغط مطولاً على ا أو ل"),isOn:$variants)
+   slider(t("Vibration • 0–4","قوة الاهتزاز"),$strength,0,4)
+   TextField(t("Extra swipe words","كلمات إضافية للسحب"),text:$words).textFieldStyle(.roundedBorder)
+   Text(t("Shortcuts • one per line, e.g. brb=Be right back","الاختصارات • سطر لكل اختصار مثل س=سلام")).font(.subheadline)
+   TextEditor(text:$shortcuts).frame(height:95).autocorrectionDisabled().textInputAutocapitalization(.never).onChange(of:shortcuts){_ in p.set(true,forKey:"rulesEdited")}
+  }
+ }
+ var soundPanel:some View {
+  VStack(spacing:12){
+   Toggle(t("Keyboard clicks","أصوات الأزرار"),isOn:Binding(get:{!mute},set:{mute = !$0}))
+   slider(t("Click volume %","مستوى النقر ٪"),$volume,0,100).disabled(voice == 2)
+   LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())]){
+    ForEach(0..<9,id:\.self){n in
+     Button{voice = n;previewSound()} label:{
+      VStack{Image(systemName:"waveform").font(.title2)
+       Text((ar ? ["الأصلي","زجاج","صوت النظام","فقاعة","خشب","جرس","ناعم","ميكانيكي","صوتي"]:["Ink Key","Glass","System","Bubble","Wood","Chime","Soft","Mechanical","My MP3"])[n])}
+       .frame(maxWidth:.infinity,minHeight:70).background(Color.indigo.opacity(voice == n ? 0.23:0.06),in:RoundedRectangle(cornerRadius:12))
+     }
+    }
+   }
+   Button(t("Import MP3","استيراد MP3")){importing = true}
+   Text(t("Uses the first 0.35 seconds. System volume follows iOS.","يُستخدم أول ٠٫٣٥ ثانية. يتحكم النظام بمستوى صوت النظام.")).font(.caption)
+   Button(t("Preview sound","معاينة الصوت")){previewSound()}.buttonStyle(.bordered)
+  }.fileImporter(isPresented:$importing,allowedContentTypes:[.mp3,.wav]){result in
+   do{
+    let u = try result.get();let access = u.startAccessingSecurityScopedResource()
+    defer{if access{u.stopAccessingSecurityScopedResource()}}
+    let f = try AVAudioFile(forReading:u)
+    let frames = AVAudioFrameCount(min(Double(f.length),f.processingFormat.sampleRate*0.35))
+    guard frames>0,let b = AVAudioPCMBuffer(pcmFormat:f.processingFormat,frameCapacity:frames) else{throw CocoaError(.fileReadCorruptFile)}
+    try f.read(into:b)
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("preview.caf")
+    do{let out = try AVAudioFile(forWriting:tmp,settings:f.processingFormat.settings);try out.write(from:b)}
+    try Data(contentsOf:tmp).write(to:Bridge.url("clip.caf"),options:.atomic)
+    voice = 8;previewSound()
+   }catch{notice = t("Cannot open this sound","تعذّر فتح الصوت")}
+  }
+ }
+ func previewSound(){
+  player?.stop()
+  if voice == 2 {AudioServicesPlaySystemSound(1104);return}
+  player = Bridge.audio(voice);player?.volume = Float(volume)/100
+  if player?.play() != true {notice = t("Choose a sound file first","اختر ملف الصوت أولاً")}
+ }
+
+ var styles:some View{
+  VStack{
+   Picker(t("Key lettering","خط الأزرار"),selection:$style){
+    ForEach(0..<6,id:\.self){j in Text((ar ? ["عادي","عريض","مائل","مستدير","ثابت","الخط المستورد"]:["Regular","Bold","Italic","Rounded","Mono","Imported"])[j]).tag(j)}
+   }
+   Text("Ink Key • حبر").font(Font(Bridge.face(style,26) as CTFont))
+   Toggle(t("Live handwriting strip","معاينة الكتابة المباشرة"),isOn:$strip)
+  }
+ }
+ func wheel(_ name:String,_ value:Binding<Int>,_ on:Binding<Bool>)->some View{
+  HStack {
+   Toggle(name,isOn:on)
+   ColorPicker("",selection:Binding(get:{Color(uiColor:Catalog.rgb(value.wrappedValue))},set:{c in
+    var r:CGFloat = 0,g:CGFloat = 0,b:CGFloat = 0,a:CGFloat = 0
+    UIColor(c).getRed(&r,green:&g,blue:&b,alpha:&a)
+    value.wrappedValue = Int(r*255)*65536+Int(g*255)*256+Int(b*255);on.wrappedValue = true
+   }),supportsOpacity:false).labelsHidden()
+  }
+ }
+ var themes:some View{
+  VStack(spacing:12){
+   TextField(t("Search designs","بحث في التصاميم"),text:$search).textFieldStyle(.roundedBorder)
+   HStack{Button(t("Auto","تلقائي")){theme = 8;resetColors()}
+    Picker("",selection:$live){Text(t("Still","ثابت")).tag(false);Text(t("Live","متحرك")).tag(true)}.pickerStyle(.segmented)}
+   wheel(t("Background","الخلفية"),$base,$paintBase)
+   wheel(t("Keys","الأزرار"),$fill,$paintKeys)
+   wheel(t("Letters","الحروف"),$fg,$paintLetters)
+   Toggle(t("Use photo","استخدام صورة"),isOn:$usePhoto)
+   Button(t("Choose background photo","اختيار صورة خلفية")){importing = true}
+   Text(theme == 8 ? t("Automatic","تلقائي"):(ar ? Catalog.arabic:Catalog.english)[theme-9]).bold()
+   LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())]){
+    ForEach((live ? Array(72..<144):Array(0..<72)).filter{search.isEmpty || (Catalog.english[$0]+Catalog.arabic[$0]).localizedCaseInsensitiveContains(search)},id:\.self){n in
+     Button{theme = n+9;resetColors()} label:{
+      VStack{Image(uiImage:Catalog.sample(n)).resizable().scaledToFit().cornerRadius(9)
+       Text((theme == n+9 ? "✓ ":"")+(ar ? Catalog.arabic:Catalog.english)[n]).font(.caption).lineLimit(1).minimumScaleFactor(0.65)}
+     }
+    }
+   }
+  }.fileImporter(isPresented:$importing,allowedContentTypes:[.image]){result in
+   do{
+    let u = try result.get();let access = u.startAccessingSecurityScopedResource()
+    defer{if access{u.stopAccessingSecurityScopedResource()}}
+    guard let pic = UIImage(contentsOfFile:u.path)?.preparingThumbnail(of:CGSize(width:1200,height:900)),let data = pic.jpegData(compressionQuality:0.8) else{throw CocoaError(.fileReadCorruptFile)}
+    try data.write(to:Bridge.url("photo"),options:.atomic);usePhoto = true
+   }catch{notice = t("Cannot load photo","تعذر فتح الصورة")}
+  }
+ }
+ func resetColors(){paintKeys = false;paintBase = false;paintLetters = false;usePhoto = false}
+ var sizes:some View{
+  VStack(spacing:12){
+   Picker("",selection:$mode){
+    ForEach(0..<4,id:\.self){n in Text((ar ? ["وسط","يسار","يمين","منقسم"]:["Center","Left","Right","Split"])[n]).tag(n)}
+   }.pickerStyle(.segmented)
+   HStack(spacing:CGFloat(gap)){
+    ForEach(["A","B","C","ع","ب"],id:\.self){k in
+     Text(k).font(.system(size:CGFloat(size))).frame(maxWidth:.infinity).frame(height:CGFloat(board)/6).background(Color.white,in:RoundedRectangle(cornerRadius:Bridge.round(shape,radius))).foregroundColor(.black).scaleEffect(shape == 5 ? CGFloat(ball)/100:1)
+    }
+   }.padding(8).background(Color.indigo.opacity(0.22)).scaleEffect(x:CGFloat(width)/100,y:1)
+   Picker(t("Key shape","شكل الزر"),selection:$shape){
+    ForEach(0..<6,id:\.self){n in Text((ar ? ["مخصص","مربع","مستدير","كبسولة","ورقة","كرة"]:["Custom","Square","Round","Pill","Leaf","Ball"])[n]).tag(n)}
+   }
+   Group{
+    slider(t("Height","الارتفاع"),$board,248,410)
+    slider(t("Width %","العرض ٪"),$width,75,100)
+    slider(t("Spacing","التباعد"),$gap,1,8)
+    slider(t("Letters","الحروف"),$size,14,34)
+    slider(t("Corners","الزوايا"),$radius,0,24)
+    if shape == 5{slider(t("Ball size %","حجم الكرة ٪"),$ball,65,100)}
+   }
+   Button(t("Reset sizing","استعادة الحجم")){width = 100;board = 308;size = 20;gap = 4;radius = 5;shape = 0;mode = 0;ball = 96}
+  }
+ }
+ var layout:some View {
+  VStack(spacing:14){
+   Picker("",selection:$language){Text("ABC").tag(0);Text("عربي").tag(1)}.pickerStyle(.segmented).onChange(of:language){_ in selected = ""}
+   Text(t("Tap two keys to swap. Select one to resize or delete.","اضغط زرين للتبديل أو اختر زرًا لتغيير حجمه أو حذفه.")).font(.footnote)
+   ForEach(0..<3,id:\.self){r in
+    HStack(spacing:2){
+     ForEach(rows[language][r].map{String($0)},id:\.self){k in
+      Button(k){pick(k)}.frame(maxWidth:.infinity,minHeight:42).background(Color.indigo.opacity(selected == k ? 0.35:0.09),in:RoundedRectangle(cornerRadius:6))
+     }
+    }.environment(\.layoutDirection,.leftToRight)
+   }
+   if !selected.isEmpty{
+    slider(selected+" %",Binding(get:{weights[selected] ?? 100},set:{weights[selected] = $0;p.set(weights,forKey:"weights")}),65,155)
+    Button(t("Delete selected key","حذف الزر المحدد"),role:.destructive){
+     if let r = rows[language].firstIndex(where:{$0.contains(selected)}),rows[language][r].count>1{rows[language][r] = rows[language][r].replacingOccurrences(of:selected,with:"");persist()}
+    }
+   }
+   HStack{TextField(t("Letter or digit","حرف أو رقم"),text:$addition).textFieldStyle(.roundedBorder).textInputAutocapitalization(.never)
+    Button(t("Add key","إضافة زر")){
+     guard addition.count == 1,let c = addition.first,c.isLetter || c.isNumber,!rows[language].joined().contains(c),let r = rows[language].firstIndex(where:{$0.count<11}) else{notice = t("Choose one unused letter or number. Maximum 11 per row.","اختر حرفاً أو رقماً جديداً. الحد ١١ في الصف.");return}
+     rows[language][r] += addition;addition = "";persist()
+    }}
+   HStack{Text(t("Emoji","إيموجي"));TextField("😊",text:$emojiIcon);Text(t("Language","اللغة"));TextField("🌐",text:$langIcon)}.textFieldStyle(.roundedBorder)
+   Button(t("Restore layout","استعادة الترتيب")){rows = Bridge.standard;weights = [:];emojiIcon = "😊";langIcon = "🌐";p.removeObject(forKey:"weights");persist()}
+  }
+ }
+ func persist(){for j in 0..<2{p.set(rows[j],forKey:Bridge.ids[j])};selected = ""}
+ func pick(_ k:String){
+  if selected.isEmpty{selected = k;return}
+  for j in 0..<3{rows[language][j] = rows[language][j].map{String($0) == k ? selected:(String($0) == selected ? k:String($0))}.joined()}
+  persist()
+ }
+}
+
+struct Paper39:UIViewRepresentable {
+ let paper:PKCanvasView
+ func makeUIView(context:Context)->PKCanvasView{paper}
+ func updateUIView(_ v:PKCanvasView,context:Context){}
+}
+struct InkDesk:View{
+ let signature:Bool
+ let ar:Bool
+ @Binding var profile:Int
+ @Binding var useInk:Bool
+ @State var group = 0
+ @State var index = 0
+ @State var guide = true
+ @State var full = false
+ @State var confirm = false
+ @State var thickness = 5.0
+ @State var paper = PKCanvasView()
+ @State var status = ""
+ func t(_ a:String,_ b:String)->String{ar ? b:a}
+ var list:[String]{LetterBook.groups[group]}
+ var glyph:String{list[min(index,list.count-1)]}
+ var key:String{signature ? "savedInkSignature":Bridge.letter(profile,glyph)}
+ func load(){
+  let data = UserDefaults.standard.data(forKey:key) ?? Data()
+  var d = (try? PKDrawing(data:data)) ?? PKDrawing()
+  if !d.strokes.isEmpty {
+   let r = d.bounds
+   let f = min(1,260/max(1,r.width),250/max(1,r.height))
+   d.transform(using:CGAffineTransform(a:f,b:0,c:0,d:f,tx:8-r.minX*f,ty:8-r.minY*f))
+  }
+  paper.drawing = d
+  paper.undoManager?.removeAllActions()
+ }
+ func save(){
+  guard !paper.drawing.strokes.isEmpty else{status = t("Draw first","ارسم أولاً");return}
+  UserDefaults.standard.set(paper.drawing.dataRepresentation(),forKey:key)
+  status = t("Saved","تم الحفظ")+" "+(signature ? "✓":glyph)
+ }
+ func tool(){paper.tool = PKInkingTool(.pen,color:.black,width:CGFloat(thickness))}
+ var body:some View{
+  VStack(spacing:12){
+   if !signature{
+    Toggle(t("Handwritten keys","حروف بخط اليد"),isOn:$useInk)
+    Picker(t("Profile","ملف الخط"),selection:$profile){ForEach(0..<5,id:\.self){Text("\($0+1)").tag($0)}}.pickerStyle(.segmented).onChange(of:profile){_ in load()}
+    Picker("",selection:$group){Text("abc").tag(0);Text("ABC").tag(1);Text("عربي").tag(2);Text("123").tag(3)}.pickerStyle(.segmented).onChange(of:group){_ in index = 0;load()}
+    ScrollView(.horizontal){HStack{ForEach(list.indices,id:\.self){j in Button(list[j]){index = j;load()}.frame(width:38,height:40).background(Color.indigo.opacity(index == j ? 0.25:0.05))}}}
+   }
+   if !full{sheet.frame(height:280)}
+   controls
+   HStack{Text(t("Pen","القلم"));Slider(value:$thickness,in:1...14).onChange(of:thickness){_ in tool()}}
+   Button(t("Delete saved drawing","حذف الرسم المحفوظ"),role:.destructive){confirm = true}
+   Text(status).font(.footnote)
+  }.onAppear{paper.isOpaque = false;paper.backgroundColor = .clear;paper.drawingPolicy = .anyInput;paper.isScrollEnabled = false;paper.overrideUserInterfaceStyle = .light;tool();load()}
+  .confirmationDialog(t("Delete saved ink?","حذف الخط المحفوظ؟"),isPresented:$confirm){
+   Button(t("Delete this drawing","حذف هذا الرسم"),role:.destructive){UserDefaults.standard.set(Data(),forKey:key);load()}
+   if !signature{Button(t("Delete this language in this profile","حذف اللغة لهذا الملف"),role:.destructive){
+    let groups = group<2 ? [0,1]:[group]
+    for g in groups{for k in LetterBook.groups[g]{UserDefaults.standard.set(Data(),forKey:Bridge.letter(profile,k))}}
+    load()
+   }}
+  }.fullScreenCover(isPresented:$full){VStack{sheet;controls;Text(status).font(.caption)}.padding(5)}
+ }
+ var sheet:some View{
+  ZStack{
+   Color.white
+   VStack{ForEach(0..<3,id:\.self){_ in Spacer();Divider().background(Color.gray)}}.padding(.bottom,36)
+   if guide && !signature {Text(glyph).font(.system(size:175)).foregroundColor(.black.opacity(0.32))}
+   Paper39(paper:paper)
+  }.clipped().overlay(alignment:.topTrailing){
+   Button{full.toggle()}label:{Image(systemName:full ? "arrow.down.right.and.arrow.up.left":"arrow.up.left.and.arrow.down.right").padding(12).background(Color.indigo,in:Circle()).foregroundColor(.white)}
+  }.environment(\.layoutDirection,.leftToRight)
+ }
+ var controls:some View{
+  HStack{
+   Button{paper.undoManager?.undo()}label:{Image(systemName:"arrow.uturn.backward")}
+   Button(t("Clear","مسح")){paper.drawing = PKDrawing()}
+   if !signature{
+    Button{guide.toggle()}label:{Image(systemName:guide ? "eye":"eye.slash")}
+    Button("‹"){index = (index+list.count-1)%list.count;load()}
+   }
+   Button(t("Save","حفظ")){save()}.buttonStyle(.borderedProminent)
+   if !signature{Button(t("Save ›","حفظ ›")){if !paper.drawing.strokes.isEmpty{save();index = (index+1)%list.count;load()}}}
+  }.buttonStyle(.bordered).controlSize(.small).lineLimit(1).minimumScaleFactor(0.65)
  }
 }
