@@ -52,34 +52,101 @@ struct Studio: View {
  @State var choose = false
  @State var error = false
  @State var photo: UIImage?
- var body: some View {
- NavigationStack {
- Form {
- Section {
- HStack { Image(uiImage: UIImage(named:"ink.png") ?? UIImage()).resizable().frame(width:60,height:60).clipShape(RoundedRectangle(cornerRadius:14))
- VStack(alignment:.leading){Text("Ink Key").font(.title.bold());Text("Rax Company  •  العربية + English").font(.caption)} }
- TextField("Test your keyboard • جرّب لوحة المفاتيح",text:$text)
+ @Environment(\.colorScheme) var scheme
+ @FocusState var testing:Bool
+ func t(_ en:String,_ ar:String)->String { arabic ? ar:en }
+ var dark:Bool { scheme == .dark }
+ func rgb(_ n:Int)->Color {
+  Color(red:Double(n>>16)/255,green:Double((n>>8)&255)/255,blue:Double(n&255)/255)
  }
- Section("Live handwriting • خط اليد") {
- Text(arabic ? "اختر الحرف واضغط عليه لإخفاء الدليل. ارسم ثم احفظ وارجع للكتابة.":"On the InkKey keyboard tap Draw. Pick abc, ABC, عربي or 123. Trace the guide, then tap Save ›. Tap the letter to hide its guide. Back returns to typing.")
- Text("اضغط Draw واختر الحرف ثم ارسمه واضغط Save. ستظهر حروفك في معاينة لوحة المفاتيح.")
- Text(arabic ? "اختر Fast للكتابة عند اللمس. تتحكم التطبيقات الأخرى بخط الرسائل.":"Fast inserts on touch. Tap Fast to type on release. Drawings appear in the preview. Other apps choose the font for plain text.")
+ var bg:Color {rgb(dark ? 0x151323:0xF5F5FC)}
+ var card:Color {rgb(dark ? 0x25223A:0xFFFFFF)}
+ var ink:Color {rgb(dark ? 0xF7F5FF:0x252040)}
+ var purple:Color {rgb(dark ? 0xC6BAFF:0x5039B7)}
+ var titles:[String] {
+  [t("Handwriting","خط اليد"),t("Letter styles","أنماط الخطوط"),t("Appearance","المظهر"),
+   t("Size & shape","الحجم والشكل"),t("Keyboard Customization","تخصيص لوحة المفاتيح"),
+   t("Sound & typing","الصوت والكتابة"),t("Signature","التوقيع"),t("Keyboard setup","إعداد لوحة المفاتيح"),t("Keyboard settings","إعدادات لوحة المفاتيح")]
  }
- Section("InkKey 3.0 • إعدادات اللوحة") {
- Text(arabic ? "يمكنك حفظ خمسة خطوط مختلفة.":"Tap ⚙ on the keyboard for vibration, layout, swipe typing and shortcuts. Select a profile before tapping Draw. Profile 1 keeps your original letters.")
- Text("اضغط ⚙ في اللوحة لضبط الاهتزاز والتخطيط والكتابة بالسحب والاختصارات. اختر ملف الخط قبل الرسم. حروفك السابقة محفوظة في الملف الأول.")
+ var captions:[String] {
+  [t("Draw letters and switch profiles","ارسم الحروف وبدّل بين الخطوط"),
+   t("Import and try a font","استورد خطًا وجرّبه"),
+   t("Themes and key colors","السمات وألوان المفاتيح"),
+   t("Adjust height and key corners","عدّل الارتفاع وشكل المفاتيح"),
+   t("Swap letters or change the layout","بدّل الحروف أو غيّر التخطيط"),
+   t("Clicks, vibration and shortcuts","النقرات والاهتزاز والاختصارات"),
+   t("Draw, save and copy a signature","ارسم توقيعك واحفظه وانسخه"),
+   t("Enable or choose Ink Key","تفعيل لوحة Ink Key أو اختيارها")]
  }
- Button(arabic ? "عرض الشرح":"Show tutorial"){done = false}
- Section(arabic ? "تفعيل لوحة المفاتيح":"Enable the keyboard") {
- Text(arabic ? "الإعدادات ← عام ← لوحة المفاتيح ← لوحات المفاتيح ← أضف لوحة مفاتيح جديدة ← Ink Key.":"Settings → General → Keyboard → Keyboards → Add New Keyboard → Ink Key. Hold the globe to switch.")
- Text(arabic ? "اختر Theme لتغيير الألوان والحجم وترتيب الحروف.":"Use the keyboard toolbar for color, capitalization and typo fixes.")
+ var header:some View {
+  HStack(spacing:8){
+   Image(uiImage:UIImage(named:"ink.png") ?? UIImage()).resizable().frame(width:48,height:48).clipShape(RoundedRectangle(cornerRadius:12))
+   Text("Ink Key").font(.system(size:27,weight:.bold,design:.rounded)).foregroundColor(ink).lineLimit(1).minimumScaleFactor(0.65)
+   Spacer(minLength:0)
+   Button(arabic ? "English":"العربية"){arabic.toggle()}.font(.subheadline.bold()).padding(.horizontal,13).frame(minHeight:44).background(purple.opacity(0.1),in:RoundedRectangle(cornerRadius:16))
+   NavigationLink(value:8){Image(systemName:"gearshape").font(.title2).frame(width:46,height:44).background(purple.opacity(0.1),in:RoundedRectangle(cornerRadius:16))}
+    .accessibilityLabel(titles[8])
+  }.environment(\.layoutDirection,.leftToRight)
  }
- Section("Ink • توقيعك") {
- Text(arabic ? "اختر Load لاستعادة التوقيع وClear لمسح اللوحة فقط.":"On the InkKey keyboard tap Ink, draw with your finger, then Save. Load restores your signature. Clear only clears the canvas.")
- Text(arabic ? "يتطلب النسخ السماح بالوصول الكامل، وهو إذن إضافي اختياري. تنتهي الحافظة بعد دقيقتين ويمكن للمستلم الاحتفاظ بنسخة.":"Copy puts an image on the clipboard for two minutes. Paste into a compatible chat. This optional feature needs Allow Full Access. Full Access expands keyboard permissions. Leave it off for ordinary typing. Recipients can keep copies.")
- Text("اضغط Ink وارسم توقيعك. للحفظ اضغط Save، ولاستعادته اضغط Load. للنسخ اضغط Copy ثم الصق في المحادثة.")
+ func tile(_ i:Int)->some View {
+  let symbols=["pencil","textformat","paintpalette","arrow.left.and.right","arrow.up.and.down.and.arrow.left.and.right","speaker.wave.2","signature","keyboard"]
+  let colors=[0xC6F5E6,0xF9E2F2,0xEDE2FF,0xD9E9FF,0xC6F5E6,0xFFE4D0,0xD4F1FC,0xE7E6F1]
+  return NavigationLink(value:i){
+   HStack(spacing:12){
+    Image(systemName:symbols[i]).font(.system(size:20,weight:.medium)).foregroundColor(rgb(0x292449))
+     .frame(width:46,height:46).background(rgb(colors[i]),in:RoundedRectangle(cornerRadius:14))
+    VStack(alignment:.leading,spacing:3){
+     Text(titles[i]).font(.headline).foregroundColor(ink)
+     Text(captions[i]).font(.footnote).foregroundColor(dark ? rgb(0xCCC6E6):rgb(0x625E7A))
+    }.multilineTextAlignment(.leading)
+    Spacer(minLength:0)
+    Image(systemName:"chevron.forward").font(.subheadline.bold()).foregroundColor(purple.opacity(0.7))
+   }.padding(.horizontal,12).padding(.vertical,10).background(card,in:RoundedRectangle(cornerRadius:18)).shadow(color:.black.opacity(0.045),radius:2,y:1)
+  }.buttonStyle(.plain)
  }
- Section(arabic ? "المظهر من زر Theme":"Themes • Tap Theme on the keyboard to cycle") {
+ var testField:some View {
+  HStack{
+   Image(systemName:"keyboard").foregroundColor(purple)
+   TextField(t("Try your keyboard","جرّب لوحة المفاتيح"),text:$text).focused($testing).submitLabel(.done).onSubmit{testing=false}
+   if testing {Button(t("Done","تم")){testing=false}}
+  }.padding(14).background(card,in:RoundedRectangle(cornerRadius:16))
+ }
+ var body:some View {
+  NavigationStack {
+   ScrollView {
+    VStack(alignment:.leading,spacing:10){
+     header.padding(.bottom,6)
+     Text(t("My keyboard","لوحة مفاتيحي")).font(.headline).foregroundColor(ink)
+     ForEach(0..<8,id:\.self){i in tile(i)}
+     testField
+    }.padding(16)
+   }.background(bg.ignoresSafeArea()).scrollDismissesKeyboard(.interactively)
+   .navigationBarHidden(true)
+   .navigationDestination(for:Int.self){i in detail(i)}
+  }.tint(purple)
+ }
+ func instructions(_ i:Int)->String {
+  switch i {
+  case 0:return t("Tap Draw on Ink Key. Choose abc, ABC, عربي or 123. Trace a letter and tap Save ›. To switch profiles, tap ⚙ before drawing. Other apps control their own text fonts.","اضغط Draw ثم اختر الحرف وارسمه واضغط Save. لتبديل الخط اضغط ⚙ قبل الرسم. تتحكم التطبيقات الأخرى بخط النص.")
+  case 2:return t("Tap Theme on Ink Key. Pick a theme, then choose Key and Text colors. Auto follows light and dark mode.","اضغط Theme واختر السمة ولون المفاتيح والحروف. اختر تلقائي لمتابعة مظهر الجهاز.")
+  case 3:return t("Tap Theme. Choose Small, Regular or Tall, then Soft, Square or Round.","اضغط Theme واختر الحجم ثم شكل المفاتيح.")
+  case 4:return t("Tap Theme → Swap letters. Tap two letters to exchange them, then Done. Tap ⚙ for left, right or split mode.","اضغط Theme ثم ترتيب الحروف. اختر حرفين لتبديلهما ثم اضغط Done. اضغط ⚙ للوضع الأيسر أو الأيمن أو التقسيم.")
+  case 5:return t("Tap Sound to mute clicks or Theme to choose a tone. Tap ⚙ for vibration, swipe typing and shortcuts. Fast types on touch when swipe is off.","اضغط Sound لكتم النقرات أو Theme لاختيار الصوت. اضغط ⚙ للاهتزاز والسحب والاختصارات. يعمل Fast عند اللمس مع إيقاف السحب.")
+  case 6:return t("Tap Ink, draw and tap Save. Load restores your signature. Copy requires Full Access and puts an image on the clipboard for two minutes. Paste into a compatible app.","اضغط Ink وارسم توقيعك ثم Save. استخدم Load لاستعادته. يتطلب Copy السماح بالوصول الكامل وينسخ الصورة لدقيقتين. الصقها في تطبيق متوافق.")
+  case 7:return t("Settings → General → Keyboard → Keyboards → Add New Keyboard → Ink Key. Hold the globe while typing to select it. Full Access is optional for signature copying.","الإعدادات ← عام ← لوحة المفاتيح ← لوحات المفاتيح ← أضف لوحة مفاتيح جديدة ← Ink Key. اضغط مطولًا على الكرة الأرضية لاختيارها. الوصول الكامل اختياري لنسخ التوقيع.")
+  default:return t("Tap ⚙ on Ink Key to change handwriting profiles, vibration, shortcuts, swipe typing and layout.","اضغط ⚙ على لوحة Ink Key لتغيير ملفات الخط والاهتزاز والاختصارات والكتابة بالسحب والتخطيط.")
+  }
+ }
+ func detail(_ i:Int)->some View {
+  ScrollView {
+   VStack(alignment:.leading,spacing:16){
+    if i != 1 {
+     Text(instructions(i)).lineSpacing(4).foregroundColor(ink).frame(maxWidth:.infinity,alignment:.leading).padding().background(card,in:RoundedRectangle(cornerRadius:18))
+     testField
+     Button {testing=true} label:{Text(t("Show keyboard","إظهار لوحة المفاتيح")).font(.headline).frame(maxWidth:.infinity).padding(6)}.buttonStyle(.borderedProminent).tint(rgb(0x5743BA))
+    }
+    if i == 7 {Button(t("Show tutorial","عرض الشرح")){done=false}}
+    if i == 2 {
  LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())]){
  ForEach(0..<6,id: \.self){ n in
  VStack {
@@ -89,9 +156,9 @@ struct Studio: View {
  }
  }
  }
- Section(arabic ? "صورة الخط":"Handwriting image") {
+ if i == 1 {
  Button(arabic ? "استيراد خط":"Import TTF or OTF") { choose = true }
- TextEditor(text:$text).font(Font(font as CTFont)).frame(minHeight:140)
+ TextEditor(text:$text).focused($testing).font(Font(font as CTFont)).frame(minHeight:140)
  .onChange(of:text) { _ in photo = nil }
  Button(arabic ? "إنشاء صورة":"Render image") {
  let renderer = ImageRenderer(content: Text(text).font(Font(font as CTFont)).foregroundColor(.black).padding(24).frame(width:360).background(Color.white))
@@ -103,8 +170,10 @@ struct Studio: View {
  }
  Text(arabic ? "حتى ٤٠٠ حرف و٣٢ سطراً. الخط للصورة فقط.":"Up to 400 characters and 32 line breaks. The font applies to this image.")
  }
- }.navigationTitle("Ink Key").toolbar { Button(arabic ? "English":"العربية"){arabic.toggle()} }
- }.fileImporter(isPresented:$choose,allowedContentTypes:[.font]) { response in
+   }.padding(16)
+  }.background(bg.ignoresSafeArea()).navigationTitle(titles[i]).navigationBarTitleDisplayMode(.inline)
+  .toolbar(.visible,for:.navigationBar).scrollDismissesKeyboard(.interactively)
+  .fileImporter(isPresented:$choose,allowedContentTypes:[.font]) { response in
  do {
  let url = try response.get()
  let access = url.startAccessingSecurityScopedResource()
