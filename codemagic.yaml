@@ -41,10 +41,7 @@ workflows:
           /usr/bin/zip -qry ../InkKey-3.0.ipa Payload
           unzip -tq ../InkKey-3.0.ipa
           shasum -a 256 ../InkKey-3.0.ipa
-      - name: Capture updated iPhone screens
-        script: bash captures/run.sh
     artifacts:
-      - screenshots/*.png
       - InkKey-3.0.ipa
       - xcodebuild.log
 
