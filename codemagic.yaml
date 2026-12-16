@@ -1,0 +1,46 @@
+workflows:
+  inkkey-ios:
+    name: Ink Key 3.0 - AltStore Classic
+    instance_type: mac_mini_m2
+    max_build_duration: 20
+    environment:
+      xcode: latest
+    scripts:
+      - name: Compile and verify iOS app and keyboard extension
+        script: |
+          #!/bin/bash
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/InkKeyApple"
+          RUNNER_TEMP="$(mktemp -d)"
+          GITHUB_REPOSITORY_ID=1498224360
+          export NSUnbufferedIO=YES
+          xcodebuild -version
+          xcodebuild -project InkKey.xcodeproj -scheme InkKey -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO INKKEY_ID="io.rax.inkkey.r${GITHUB_REPOSITORY_ID}" build 2>&1 | tee "$CM_BUILD_DIR/xcodebuild.log"
+          app="$RUNNER_TEMP/Build/Build/Products/Release-iphoneos/InkKey.app"
+          ext="$app/PlugIns/Keys.appex"
+          test -f "$app/InkKey"
+          test -f "$ext/Keys"
+          test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$ext/Info.plist")" = com.apple.keyboard-service
+          for bundle in "$app" "$ext"; do
+            plist="$bundle/Info.plist"
+            plutil -lint "$plist"
+            test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = 3.0
+            test "$(plutil -extract CFBundleDisplayName raw "$plist")" = 'Ink Key'
+            executable=$(plutil -extract CFBundleExecutable raw "$plist")
+            lipo -verify_arch arm64 "$bundle/$executable"
+            xcrun vtool -show-build "$bundle/$executable" | grep -E 'platform +IOS$'
+          done
+          id=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
+          test "$id" = "io.rax.inkkey.r${GITHUB_REPOSITORY_ID}"
+          test "$(plutil -extract CFBundleIdentifier raw "$ext/Info.plist")" = "$id.keys"
+          test "$(plutil -extract NSExtension.NSExtensionPrincipalClass raw "$ext/Info.plist")" = Keys.Keys
+          test "$(plutil -extract NSExtension.NSExtensionAttributes.RequestsOpenAccess raw "$ext/Info.plist")" = true
+          test -z "$(grep CODE_SIGN_ENTITLEMENTS InkKey.xcodeproj/project.pbxproj || true)"
+          mkdir Payload
+          ditto "$app" Payload/InkKey.app
+          /usr/bin/zip -qry ../InkKey-3.0.ipa Payload
+          unzip -tq ../InkKey-3.0.ipa
+          shasum -a 256 ../InkKey-3.0.ipa
+    artifacts:
+      - InkKey-3.0.ipa
+      - xcodebuild.log
