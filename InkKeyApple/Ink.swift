@@ -84,7 +84,12 @@ final class InkPanel: UIView {
 
 final class LetterBook {
  let cache = NSCache<NSString,UIImage>()
- static let groups = ["abcdefghijklmnopqrstuvwxyz".map(String.init),"ABCDEFGHIJKLMNOPQRSTUVWXYZ".map(String.init),"ابتثجحخدذرزسشصضطظعغفقكلمنهويىةءؤئأإآ".map(String.init) + ["لا","لأ","لإ","لآ"],"0123456789١٢٣٤٥٦٧٨٩٠".map(String.init)]
+ static let groups: [[String]] = [
+  ["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z"],
+  ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"],
+  ["ا","ب","ت","ث","ج","ح","خ","د","ذ","ر","ز","س","ش","ص","ض","ط","ظ","ع","غ","ف","ق","ك","ل","م","ن","ه","و","ي","ى","ة","ء","ؤ","ئ","أ","إ","آ","لا","لأ","لإ","لآ"],
+  ["0","1","2","3","4","5","6","7","8","9","١","٢","٣","٤","٥","٦","٧","٨","٩","٠"]
+ ]
  init(){cache.countLimit = 110}
  func name(_ key:String)->String { Typing3.profileKey(UserDefaults.standard.integer(forKey:"profile"),key) }
  func read(_ key:String)->PKDrawing? {
