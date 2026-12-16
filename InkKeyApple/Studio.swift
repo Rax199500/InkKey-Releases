@@ -128,7 +128,7 @@ struct Studio: View {
  func instructions(_ i:Int)->String {
   switch i {
   case 0:return t("Tap Draw on Ink Key. Choose abc, ABC, عربي or 123. Trace a letter and tap Save ›. To switch profiles, tap ⚙ before drawing. Other apps control their own text fonts.","اضغط Draw ثم اختر الحرف وارسمه واضغط Save. لتبديل الخط اضغط ⚙ قبل الرسم. تتحكم التطبيقات الأخرى بخط النص.")
-  case 2:return t("Tap Theme on Ink Key. Pick a theme, then choose Key and Text colors. Auto follows light and dark mode.","اضغط Theme واختر السمة ولون المفاتيح والحروف. اختر تلقائي لمتابعة مظهر الجهاز.")
+  case 2:return t("Tap Theme → Designs • 144. Browse Still or Live and tap a preview to apply its colors. Customize Key and Text afterward. Auto follows light and dark mode.","اضغط Theme ثم التصاميم. اختر ثابت أو متحرك واضغط على المعاينة لتطبيق ألوانها. يمكنك بعدها تغيير ألوان الأزرار والحروف. اختر تلقائي لمتابعة مظهر الجهاز.")
   case 3:return t("Tap Theme. Choose Small, Regular or Tall, then Soft, Square or Round.","اضغط Theme واختر الحجم ثم شكل المفاتيح.")
   case 4:return t("Tap Theme → Swap letters. Tap two letters to exchange them, then Done. Tap ⚙ for left, right or split mode.","اضغط Theme ثم ترتيب الحروف. اختر حرفين لتبديلهما ثم اضغط Done. اضغط ⚙ للوضع الأيسر أو الأيمن أو التقسيم.")
   case 5:return t("Tap Sound to mute clicks or Theme to choose a tone. Tap ⚙ for vibration, swipe typing and shortcuts. Fast types on touch when swipe is off.","اضغط Sound لكتم النقرات أو Theme لاختيار الصوت. اضغط ⚙ للاهتزاز والسحب والاختصارات. يعمل Fast عند اللمس مع إيقاف السحب.")
