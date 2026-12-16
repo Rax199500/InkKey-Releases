@@ -25,6 +25,10 @@ struct Studio: View {
  Text("اضغط Draw واختر الحرف ثم ارسمه واضغط Save. ستظهر حروفك في معاينة لوحة المفاتيح.")
  Text("Fast inserts on touch. Tap Fast to type on release. Drawings appear in the preview. Other apps choose the font for plain text.")
  }
+ Section("InkKey 3.0 • إعدادات اللوحة") {
+ Text("Tap ⚙ on the keyboard for vibration, layout, swipe typing and shortcuts. Select a profile before tapping Draw. Profile 1 keeps your original letters.")
+ Text("اضغط ⚙ في اللوحة لضبط الاهتزاز والتخطيط والكتابة بالسحب والاختصارات. اختر ملف الخط قبل الرسم. حروفك السابقة محفوظة في الملف الأول.")
+ }
  Section("Enable the keyboard") {
  Text("Settings → General → Keyboard → Keyboards → Add New Keyboard → InkKey. Hold the globe to switch.")
  Text("Use the keyboard toolbar for color, capitalization and typo fixes.")

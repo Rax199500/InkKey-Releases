@@ -86,7 +86,7 @@ final class LetterBook {
  let cache = NSCache<NSString,UIImage>()
  static let groups = ["abcdefghijklmnopqrstuvwxyz".map(String.init),"ABCDEFGHIJKLMNOPQRSTUVWXYZ".map(String.init),"ابتثجحخدذرزسشصضطظعغفقكلمنهويىةءؤئأإآ".map(String.init) + ["لا","لأ","لإ","لآ"],"0123456789١٢٣٤٥٦٧٨٩٠".map(String.init)]
  init(){cache.countLimit = 110}
- func name(_ key:String)->String { "ink.letter." + key.unicodeScalars.map{String($0.value)}.joined(separator:"-") }
+ func name(_ key:String)->String { Typing3.profileKey(UserDefaults.standard.integer(forKey:"profile"),key) }
  func read(_ key:String)->PKDrawing? {
   guard let data = UserDefaults.standard.data(forKey:name(key)) else{return nil}
   return try? PKDrawing(data:data)

@@ -1,4 +1,4 @@
-InkKey for iPhone and iPad • 2.9.3 preview • iOS/iPadOS 16+
+InkKey for iPhone and iPad • 3.0 preview • iOS/iPadOS 16+
 This ZIP contains source code. It cannot be installed by tapping the ZIP on a phone.
 You need access to a Mac running Xcode with support for your device's OS, an Apple Account and a USB cable. No XcodeGen or external packages are required.
 
@@ -14,3 +14,9 @@ Checks on Mac
 Run sh check.sh from this directory for an unsigned simulator build. Then test both layouts, ع and لا, 123 and ١٢٣, shift, delete, return, globe, Theme, Sound, Ink save/load/delete and optional copy/paste on a device. Fix only corrects “teh” on space. Theme cycles light, dark and six gradients. The host app's imported font applies to its image composer only.
 
 This first port has no Android backup import, automatic handwritten Arabic joins, key-by-key styling, custom MP3 import or direct WhatsApp stickers. It has not been compiled or device-tested here. 
+InkKey 3.0 • Open ⚙ on the keyboard
+• Select one of five handwriting profiles and use Rename ink. Back → Draw edits only that profile. The first uses your original Apple drawings. The signature remains shared.
+• Center, Left, Right or Split. Split uses two halves at 600 points or wider. Narrow windows fall back to centered. One-handed mode keeps at least 300 points when possible.
+• Choose Buzz off or a vibration level. Feedback varies by hardware and system settings.
+• Turn on Swipe, then slide across English or Arabic letters and lift. Tap Space between words. Swipe waits for release on letters. Turn it off for immediate Fast taps. Swipe words lets you edit a local list of additional words separated by spaces. Recognition uses a small offline vocabulary and falls back to crossed letters.
+• Shortcuts → + Add. Type brb be right back and Save. Type brb then Space in a regular text field. For Arabic try صخ صباح الخير. Tap a saved entry to edit its phrase. Save just the trigger to delete it. The editor uses the keyboard itself. No need to type into another app.
