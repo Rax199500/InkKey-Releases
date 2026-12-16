@@ -7,6 +7,9 @@ final class Keys: UIInputViewController {
  var lettersByKey = [Character:UIButton]()
  var trace = [CGPoint]()
  let trail = CAShapeLayer()
+ var swapKey = ""
+ var rearranging = false
+ var sizing:NSLayoutConstraint?
  let book = LetterBook()
  let preview = UILabel()
  var recent = ""
@@ -20,6 +23,10 @@ final class Keys: UIInputViewController {
   if editor.isEmpty && textDocumentProxy.selectedText != nil {recent = "";update("")}
  }
  let wallpaper = CAGradientLayer()
+ override func traitCollectionDidChange(_ previous:UITraitCollection?){
+  super.traitCollectionDidChange(previous)
+  if isViewLoaded && !panel && previous?.userInterfaceStyle != traitCollection.userInterfaceStyle {drawKeys()}
+ }
  override func viewDidLayoutSubviews(){
   super.viewDidLayoutSubviews()
   if !panel && abs(lastWidth-view.bounds.width)>1 {drawKeys()}
@@ -41,15 +48,16 @@ final class Keys: UIInputViewController {
  view.addSubview(stack)
  NSLayoutConstraint.activate([stack.leadingAnchor.constraint(equalTo:view.leadingAnchor,constant:3),stack.trailingAnchor.constraint(equalTo:view.trailingAnchor,constant:-3),stack.topAnchor.constraint(equalTo:view.topAnchor,constant:5),stack.bottomAnchor.constraint(equalTo:view.bottomAnchor,constant:-5)])
  let h = view.heightAnchor.constraint(equalToConstant:308)
+ sizing = h
  h.priority = .defaultHigh
  h.isActive = true
  if let url = Bundle.main.url(forResource:"glass",withExtension:"wav"){
   sound = try? AVAudioPlayer(contentsOf:url);sound?.prepareToPlay()
  }
- prefs.register(defaults:["fast":true])
+ prefs.register(defaults:["fast":true,"height":1,"theme":8])
  drawKeys()
  }
- override func viewDidDisappear(_ animated: Bool){super.viewDidDisappear(animated);recent = "";editor = "";buffer = "";drawKeys()}
+ override func viewDidDisappear(_ animated: Bool){super.viewDidDisappear(animated);recent = "";editor = "";buffer = "";swapKey = "";rearranging = false;drawKeys()}
  func drawKeys(){
  panel = false
  lastWidth = view.bounds.width
@@ -60,7 +68,9 @@ final class Keys: UIInputViewController {
  stack.insetsLayoutMarginsFromSafeArea = false
  stack.layoutMargins = UIEdgeInsets(top:0,left:mode.left,bottom:0,right:mode.right)
  stack.arrangedSubviews.forEach{$0.removeFromSuperview()}
- let theme = prefs.integer(forKey:"theme")
+ sizing?.constant = [268,308,358][prefs.integer(forKey:"height")]
+ let chosen = prefs.integer(forKey:"theme")
+ let theme = chosen == 8 ? (textDocumentProxy.keyboardAppearance == .dark || (textDocumentProxy.keyboardAppearance != .light && traitCollection.userInterfaceStyle == .dark) ? 1:0):chosen
  let dark = theme != 0
  let pairs:[[Int]] = [[0x35216D,0x9251C6],[0x762947,0xD96C49],[0x13365D,0x197A98],[0x133E3B,0x21806F],[0x53274F,0xAA4979],[0x1C2538,0x495B76]]
  wallpaper.colors = pairs.indices.contains(theme-2) ? pairs[theme-2].map { c in
@@ -80,7 +90,12 @@ final class Keys: UIInputViewController {
   preview.text = buffer.isEmpty ? hint : buffer
   rows = [["Cancel","Clear","Save"]]
  }
- rows += letters.map{$0.map{String($0)}}
+ if rearranging {rows = [["Done","Reset",swapKey.isEmpty ? "Pick key":"Swap "+swapKey]]}
+ let order = prefs.dictionary(forKey:ar ? "arKeys":"enKeys") as? [String:String] ?? [:]
+ rows += letters.map{$0.map{ c in
+  let key = String(c)
+  return !num && !emoji && editor.isEmpty ? order[key] ?? key:key
+ }}
  if ar && !emoji && !num { rows[4].insert(contentsOf:["لا","لأ","لإ","لآ"],at:3) }
  if num && !emoji { rows[3].insert(eastern ? "012":"٠١٢",at:0) }
  rows.append(["🌐",emoji ? "Back":"😊",num ? "ABC":"123",ar ? "EN":"ع","Space",".","↵"])
@@ -100,17 +115,21 @@ final class Keys: UIInputViewController {
  let b = UIButton(type:.system)
  b.backgroundColor = dark ? UIColor.black.withAlphaComponent(theme >= 2 ? 0.48:0.8):.white
  b.setTitleColor(dark ? .white:.black,for:.normal)
- b.layer.cornerRadius = 5
+ let palette:[UIColor] = [.clear,.systemIndigo,.systemTeal,.systemPink,.systemOrange,.black,.white]
+ let tint = prefs.integer(forKey:"keyTint"), ink = prefs.integer(forKey:"keyInk")
+ if tint>0 {b.backgroundColor = palette[tint];b.setTitleColor(tint == 6 || tint == 2 || tint == 4 ? .black:.white,for:.normal)}
+ if ink>0 {b.setTitleColor(palette[ink],for:.normal)}
+ b.layer.cornerRadius = [5,0,15][prefs.integer(forKey:"shape")]
  b.titleLabel?.adjustsFontSizeToFitWidth = true
  b.setTitle(shift && key.count == 1 ? key.uppercased():key,for:.normal)
  if key == "🌐" { b.addTarget(self,action:#selector(handleInputModeList(from:with:)),for:.allTouchEvents) }
  else {
- let glide = editor.isEmpty && !num && !emoji && keys.first != "🌐" && key.count == 1 && key.first?.isLetter == true && prefs.bool(forKey:"glide")
+ let glide = !rearranging && editor.isEmpty && !num && !emoji && keys.first != "🌐" && key.count == 1 && key.first?.isLetter == true && prefs.bool(forKey:"glide")
  if glide,let c = key.first {
   lettersByKey[c] = b
   b.addGestureRecognizer(UIPanGestureRecognizer(target:self,action:#selector(gliding(_:))))
  }
- let fast = !glide && prefs.bool(forKey:"fast") && (key.count == 1 || ["Space","لا","لأ","لإ","لآ"].contains(key)) && !["⇧","😊"].contains(key) && !(keys.first == "🌐" && key == "ع")
+ let fast = !rearranging && !glide && prefs.bool(forKey:"fast") && (key.count == 1 || ["Space","لا","لأ","لإ","لآ"].contains(key)) && !["⇧","😊"].contains(key) && !(keys.first == "🌐" && key == "ع")
  b.addAction(UIAction { [weak self] _ in self?.press(key,keySwitch:keys.first == "🌐") },for:fast ? .touchDown:.touchUpInside) }
  row.addArrangedSubview(b)
  if keys.first == "🌐",let first = row.arrangedSubviews.first,first !== b {
@@ -120,7 +139,22 @@ final class Keys: UIInputViewController {
  }
  }
  func press(_ k:String, keySwitch:Bool){
- if !prefs.bool(forKey:"mute"){sound?.currentTime = 0;sound?.play()}
+ if rearranging {
+  let id = ar ? "arKeys":"enKeys"
+  if k == "Done" {rearranging = false;swapKey = ""}
+  else if k == "Reset" {prefs.removeObject(forKey:id);swapKey = ""}
+  else if !keySwitch && k.count == 1 && k.first?.isLetter == true {
+   if swapKey.isEmpty {swapKey = k}
+   else {
+    var map = prefs.dictionary(forKey:id) as? [String:String] ?? [:]
+    let a = map.first(where:{$0.value == swapKey})?.key ?? swapKey
+    let b = map.first(where:{$0.value == k})?.key ?? k
+    map[a] = k;map[b] = swapKey;prefs.set(map,forKey:id);swapKey = ""
+   }
+  }
+  drawKeys();return
+ }
+ if !prefs.bool(forKey:"mute"){playClick()}
  vibrate()
  if !editor.isEmpty && !["⇧","ABC","123","😊","Back","012","٠١٢"].contains(k) && !(keySwitch && ["EN","ع"].contains(k)) {
   switch k {
@@ -162,7 +196,7 @@ final class Keys: UIInputViewController {
  inkPanel.addSubview(globe);globe.frame = CGRect(x:0,y:0,width:32,height:26)
  return
  case "012","٠١٢": eastern.toggle()
- case "Theme": prefs.set((prefs.integer(forKey:"theme")+1)%8,forKey:"theme")
+ case "Theme": appearance();return
  case "Fix","Fix ✓","Caps","Caps ✓":
  let id = k.hasPrefix("Fix") ? "fix":"cap"
  prefs.set(!prefs.bool(forKey:id),forKey:id)
@@ -373,5 +407,38 @@ extension Keys {
    let result = Typing3.swipe(trace,lettersByKey.mapValues(center),b.bounds.width+4,words) ?? String(initial)
    trace = [];press(result,keySwitch:false)
   }
+ }
+}
+
+extension Keys {
+ func playClick(){
+  if prefs.integer(forKey:"tone") == 3 {AudioServicesPlaySystemSound(1104);return}
+  sound?.enableRate = true
+  sound?.rate = [Float(1),0.66,1.6][prefs.integer(forKey:"tone")]
+  sound?.currentTime = 0;sound?.play()
+ }
+ func appearance(){
+  panel = true;stack.layoutMargins = .zero
+  stack.arrangedSubviews.forEach{$0.removeFromSuperview()}
+  row3(ar ? ["رجوع","ترتيب الحروف","🌐"]:["Back","Swap letters","🌐"]){[weak self] i in
+   guard let s = self else{return}
+   if i == 1 {s.num = false;s.emoji = false;s.shift = false;s.rearranging = true}
+   s.drawKeys()
+  }
+  func setting(_ id:String,_ names:[String],_ offset:Int = 0){
+   row3(names,prefs.integer(forKey:id)-offset){[weak self] i in
+    self?.prefs.set(i+offset,forKey:id)
+    if id == "tone" {self?.prefs.set(false,forKey:"mute");self?.playClick()}
+    self?.appearance()
+   }
+  }
+  setting("theme",ar ? ["فاتح","داكن","بنفسجي","جمر","بحر","أخضر","توت","رمادي","تلقائي"]:["Light","Dark","Iris","Fire","Sea","Leaf","Berry","Slate","Auto"])
+  setting("height",ar ? ["صغير","عادي","كبير"]:["Small","Regular","Tall"])
+  setting("shape",ar ? ["ناعم","مربع","دائري"]:["Soft","Square","Round"])
+  for id in ["keyTint","keyInk"]{
+   let label = id == "keyTint" ? (ar ? "مفتاح":"Key"):(ar ? "حرف":"Text")
+   setting(id,[label+" ↺","🟣","🟢","🔴","🟠","⚫","⚪"])
+  }
+  setting("tone",ar ? ["زجاج","عميق","حاد","النظام"]:["Glass","Low","High","System"])
  }
 }

@@ -103,10 +103,51 @@ final class LetterBook {
   cache.setObject(img,forKey:key as NSString)
   return img
  }
+ func connected(_ images:[UIImage])->UIImage {
+  let widths = images.map{min(32,max(8,22*$0.size.width/max(1,$0.size.height)))}
+  let size = CGSize(width:widths.reduce(0,+)+CGFloat(images.count-1)*2,height:26)
+  return UIGraphicsImageRenderer(size:size).image{ ctx in
+   var x = size.width
+   for (i,im) in images.enumerated(){
+    let width = widths[i]
+    let h = min(23,width*im.size.height/max(1,im.size.width))
+    if i>0 {
+     ctx.cgContext.setStrokeColor(UIColor.black.cgColor)
+     ctx.cgContext.setLineWidth(1.6)
+     ctx.cgContext.move(to:CGPoint(x:x+5,y:17))
+     ctx.cgContext.addLine(to:CGPoint(x:x-3,y:17))
+     ctx.cgContext.strokePath()
+    }
+    x -= width
+    im.draw(in:CGRect(x:x,y:21-h,width:width,height:h))
+    x -= 2
+   }
+  }
+ }
  func render(_ value:String)->NSAttributedString {
   let out = NSMutableAttributedString(string:"")
   var s = value[...]
   while let ch = s.first {
+   if "بتثجحخسشصضطظعغفقكلمنهيئ".contains(ch) {
+    var rest = s
+    var group = [UIImage]()
+    while let c = rest.first, LetterBook.groups[2].contains(String(c)),c != "ء" {
+     let pair = String(rest.prefix(2))
+     let part = ["لا","لأ","لإ","لآ"].contains(pair) && image(pair) != nil ? pair:String(c)
+     guard let glyph = image(part) else{break}
+     group.append(glyph);rest = rest.dropFirst(part.count)
+     if part.count>1 || "اأإآدذرزوؤةى".contains(c){break}
+    }
+    if group.count>1 {
+     let line = connected(group)
+     let attachment = NSTextAttachment()
+     attachment.image = line
+     attachment.bounds = CGRect(x:0,y:-5,width:line.size.width,height:26)
+     out.append(NSAttributedString(string:"\u{200F}"))
+     out.append(NSAttributedString(attachment:attachment))
+     s = rest;continue
+    }
+   }
    var token = String(ch)
    if ch == "ل",s.count > 1 {
     let pair = String(s.prefix(2))
